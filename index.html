@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+  <meta name="apple-mobile-web-app-title" content="Better.AI"/>
+  <title>Better.AI</title>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#F2F2F7;font-family:-apple-system,BlinkMacSystemFont,'Inter',sans-serif}
+    #root{height:100%}
+    @keyframes tb{0%,80%,100%{transform:translateY(0)}40%{transform:translateY(-6px)}}
+    @keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+    .ain{animation:fadeUp .32s cubic-bezier(.34,1.2,.64,1) both}
+    input,textarea,button{font-family:inherit}
+    ::-webkit-scrollbar{display:none}
+    * {box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-presets="react">
+const{useState,useRef,useEffect}=React;
+
+// ─── DEMO AI ──────────────────────────────────────────────────────────────────
+const grokDemo=async(prompt,sys="")=>{
+  await new Promise(r=>setTimeout(r,1100+Math.random()*700));
+  if(prompt.includes("rutina")||sys.includes("rutina"))return`**BLOQUE 1 — Adaptación (Sem 1–4)**\n\n**Lunes — Empuje**\n• Press banca: 4×8–10\n• Press inclinado: 3×10–12\n• Aperturas cable: 3×12–15\n• Press militar: 4×8–10\n• Elevaciones laterales: 4×12–15\n\n**Miércoles — Tirón**\n• Dominadas: 4×6–8\n• Remo barra: 4×8–10\n• Jalón al pecho: 3×10–12\n• Curl barra: 3×10–12\n\n**Viernes — Piernas**\n• Sentadilla: 4×6–8\n• Prensa 45°: 4×10–12\n• Hip thrust: 4×10–12\n• Curl femoral: 4×10–12\n• Gemelos: 4×15–20`;
+  if(prompt.includes("físico"))return JSON.stringify({feasible:true,timeMonths:8,currentAssessment:"Complexión mesomorfa con grasa abdominal moderada. Buena base muscular.",targetAssessment:"Físico atlético con definición visible. Requiere reducir grasa y ganar músculo.",plan:["Meses 1–3: Déficit 300kcal + fuerza 4×/sem","Meses 4–6: Superávit mínimo + compuestos","Meses 7–8: Déficit progresivo + definición"],warnings:["Requiere baja grasa sostenida","Genética determinará distribución final"]});
+  if(prompt.includes("foto")||prompt.includes("calcula"))return JSON.stringify({totalKcal:680,protein:42,carbs:78,fat:24,items:[{name:"Arroz blanco",kcal:210,portion:"150g"},{name:"Pollo plancha",kcal:280,portion:"180g"},{name:"Verduras",kcal:90,portion:"100g"},{name:"Aceite oliva",kcal:100,portion:"1 cda"}],suggestion:"Para cenar: proteína magra + verduras vapor. Evita hidratos."});
+  if(prompt.includes("alimento")||sys.includes("digestiva"))return JSON.stringify({status:"warn",title:prompt.split('"')[1]||"Alimento",verdict:"Con moderación en porciones pequeñas",reason:"Este alimento puede ser fermentable. En días sin síntomas una porción pequeña puede tolerarse.",tip:"Combínalo con proteína para ralentizar la digestión.",alternatives:["Arroz blanco","Pollo plancha","Zanahoria cocida"]});
+  const r=["Basándome en tu perfil, te recomiendo mantener la hidratación y respetar la recuperación. ¿Algo concreto que ajustar?","Vas en buen camino. La constancia en métricas semanales es clave.","Para optimizar, revisa la distribución de macros en tus comidas principales."];
+  return r[Math.floor(Math.random()*r.length)];
+};
+
+let _apiKey="";
+const callAI=async(prompt,sys="")=>{
+  if(_apiKey){
+    try{
+      const res=await fetch("https://api.x.ai/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+_apiKey},body:JSON.stringify({model:"grok-2-vision-1212",max_tokens:1500,messages:[...(sys?[{role:"system",content:sys}]:[]),{role:"user",content:prompt}]})});
+      const d=await res.json();
+      if(d.choices?.[0]?.message?.content)return d.choices[0].message.content;
+    }catch(e){}
+  }
+  return grokDemo(prompt,sys);
+};
+
+// ─── ICONS ────────────────────────────────────────────────────────────────────
+const IC={
+  home:"M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1H14v-5h-4v5H4a1 1 0 01-1-1V9.5z",
+  dumbbell:"M6 5h2v14H6zM16 5h2v14h-2zM2 9h4v6H2zM18 9h4v6h-4zM8 11h8v2H8z",
+  leaf:"M12 4c-2 0-4 2-4 2S6 3 4 3C1.5 3 0 5 0 7.5c0 4 4.5 8.5 5.5 9.5.8.8 2 .8 2 .8s1.2 0 2-.8C10.5 16 15 11.5 15 7.5c0-2-1.5-4-4-3.5z",
+  chart:"M22 12h-4l-3 9L9 3l-3 9H2",
+  user:"M12 8a4 4 0 100-8 4 4 0 000 8zM4 20c0-4 3.6-7 8-7s8 3 8 7",
+  edit:"M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4 9.5-9.5z",
+  bolt:"M13 2L3 14h9l-1 8 10-12h-9z",
+  target:"M12 22a10 10 0 100-20 10 10 0 000 20zM12 18a6 6 0 100-12 6 6 0 000 12zM12 14a2 2 0 100-4 2 2 0 000 4z",
+  check:"M20 6L9 17l-5-5",
+  plus:"M12 5v14M5 12h14",
+  arrowl:"M19 12H5M12 19l-7-7 7-7",
+  arrowr:"M5 12h14M12 5l7 7-7 7",
+  send:"M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z",
+  sparkle:"M12 3l1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5zM19 3l.75 2.25L22 6l-2.25.75L19 9l-.75-2.25L16 6l2.25-.75z",
+  camera:"M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2zM12 17a4 4 0 100-8 4 4 0 000 8z",
+  scan:"M3 3h5v5H3zM16 3h5v5h-5zM3 16h5v5H3zM18 13v3h3M21 13h-3M18 21v-3",
+  gut:"M9 2C6.8 2 5 3.8 5 6c0 1.5.8 2.8 2 3.5V11c0 4 2 7 5 7s5-3 5-7V9.5c1.2-.7 2-2 2-3.5 0-2.2-1.8-4-4-4-1 0-1.9.4-2.6 1C11.7 2.4 10.4 2 9 2z",
+  x:"M18 6L6 18M6 6l12 12",
+  flag:"M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22v-7",
+  info:"M12 22a10 10 0 100-20 10 10 0 000 20zM12 8v4M12 16h.01",
+  calendar:"M3 4h18a2 2 0 012 2v14a2 2 0 01-2 2H3a2 2 0 01-2-2V6a2 2 0 012-2zM16 2v4M8 2v4M2 10h20",
+  clock:"M12 22a10 10 0 100-20 10 10 0 000 20zM12 6v6l4 2",
+  photo:"M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2zM8.5 8.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3zM21 15l-5-5L5 21",
+  bell:"M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0",
+  trend:"M23 6l-9.5 9.5-5-5L1 18M17 6h6v6",
+  nosmoke:"M2 16h14M2 12h14M17 8c1.5 0 3-1 3-3s-1.5-3-3-3-3 1-3 3M18 12c1.5 0 3 1 3 2.5S19.5 17 18 17M3 3l18 18",
+  milestone:"M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5",
+  fire:"M12 22c-4.4 0-8-3.6-8-8 0-3 1.5-5.5 4-7-.5 2 .5 4 2 5-.5-3 1-5.5 4-7-.5 3 1 6 3 7.5.5-1.5.5-3 0-4.5C19 10 20 13 20 14c0 4.4-3.6 8-8 8z",
+  scale:"M16 16l3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1zM2 16l3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1zM7 21h10M12 3v18M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2",
+};
+
+const Ic=({n,s=20,c="currentColor",w=1.5})=>(
+  <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round">
+    {(IC[n]||"M12 12m-10 0a10 10 0 1 0 20 0a10 10 0 1 0-20 0").split(/(?=[A-Z])(?=[^a-z])/g).reduce((acc,seg,i,arr)=>{
+      if(/^[ML]/.test(seg)){acc.push(seg);}else{acc[acc.length-1]=(acc[acc.length-1]||"")+seg;}return acc;
+    },[]).map((d,i)=><path key={i} d={d}/>)}
+  </svg>
+);
+
+const Ring=({value,max,size=72,stroke=6,color="#FF6B00",bg,children})=>{
+  const r=(size-stroke)/2,circ=2*Math.PI*r,pct=Math.min(Math.max(value/max,0),1);
+  return <div style={{width:size,height:size,position:"relative",display:"inline-flex",alignItems:"center",justifyContent:"center"}}>
+    <svg width={size} height={size} style={{transform:"rotate(-90deg)",position:"absolute"}}>
+      <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={bg||"rgba(0,0,0,.06)"} strokeWidth={stroke}/>
+      <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeDasharray={circ} strokeDashoffset={circ*(1-pct)} strokeLinecap="round" style={{transition:"stroke-dashoffset 1s ease"}}/>
+    </svg>
+    <div style={{position:"relative",display:"flex",flexDirection:"column",alignItems:"center"}}>{children}</div>
+  </div>;
+};
+
+const Dots=()=><div style={{display:"flex",gap:5}}>{[0,1,2].map(i=><div key={i} style={{width:7,height:7,borderRadius:"50%",background:"rgba(0,0,0,.28)",animation:`tb 1.2s ${i*.2}s infinite`}}/>)}</div>;
+
+// ─── THEME ────────────────────────────────────────────────────────────────────
+const T=(dark)=>({
+  app:{width:"100%",maxWidth:430,height:"100dvh",margin:"0 auto",display:"flex",flexDirection:"column",background:dark?"linear-gradient(180deg,#1C1C1E,#161618)":"linear-gradient(180deg,#F5F5FA,#EEEEEF)",position:"relative",overflow:"hidden",fontFamily:"-apple-system,BlinkMacSystemFont,'Inter',sans-serif"},
+  scroll:{flex:1,overflowY:"auto",overflowX:"hidden",paddingBottom:90,WebkitOverflowScrolling:"touch"},
+  ph:{padding:"52px 20px 12px",display:"flex",alignItems:"center",justifyContent:"space-between"},
+  pc:{padding:"0 16px"},
+  row:{display:"flex",alignItems:"center",gap:10},
+  col:{display:"flex",flexDirection:"column",gap:3},
+  sh:{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:11},
+  wcard:{background:dark?"#2C2C2E":"white",borderRadius:22,overflow:"hidden",marginBottom:11,boxShadow:"0 1px 3px rgba(0,0,0,.05),0 4px 14px rgba(0,0,0,.04)"},
+  cAccent:{background:"linear-gradient(140deg,#FF8C3A,#FF6B00,#D45000)",borderRadius:22,padding:18,marginBottom:14,boxShadow:"0 8px 28px rgba(255,107,0,.28)"},
+  cBlue:{background:"linear-gradient(140deg,#3A9EFF,#007AFF,#0051C4)",borderRadius:22,padding:18,marginBottom:14,boxShadow:"0 8px 28px rgba(0,122,255,.28)"},
+  cGreen:{background:"linear-gradient(140deg,#4CD964,#34C759,#1E8C3A)",borderRadius:22,padding:18,marginBottom:14,boxShadow:"0 8px 28px rgba(52,199,89,.25)"},
+  cPurple:{background:"linear-gradient(140deg,#C879F5,#AF52DE,#7B2FBE)",borderRadius:22,padding:18,marginBottom:14,boxShadow:"0 8px 28px rgba(175,82,222,.28)"},
+  tabbar:{position:"absolute",bottom:0,left:0,right:0,height:82,background:dark?"rgba(28,28,30,.95)":"rgba(249,249,251,.92)",borderTop:`1px solid ${dark?"rgba(255,255,255,.08)":"rgba(0,0,0,.09)"}`,display:"flex",alignItems:"flex-start",paddingTop:10,zIndex:100},
+  btnP:{display:"flex",alignItems:"center",justifyContent:"center",gap:7,borderRadius:999,border:"none",cursor:"pointer",fontWeight:600,background:"linear-gradient(135deg,#FF8C3A,#E55A00)",color:"white",padding:"15px 26px",fontSize:15,boxShadow:"0 4px 18px rgba(255,107,0,.3)"},
+  btnW:{display:"flex",alignItems:"center",justifyContent:"center",gap:7,borderRadius:999,border:"1px solid rgba(255,255,255,.35)",cursor:"pointer",fontWeight:700,background:"rgba(255,255,255,.22)",color:"white",padding:"13px 20px",fontSize:14},
+  btnG:{display:"flex",alignItems:"center",justifyContent:"center",gap:7,borderRadius:12,border:`1px solid ${dark?"rgba(255,255,255,.12)":"rgba(0,0,0,.07)"}`,cursor:"pointer",fontWeight:600,background:dark?"rgba(255,255,255,.08)":"rgba(0,0,0,.05)",color:dark?"rgba(255,255,255,.88)":"rgba(0,0,0,.88)",padding:"12px 16px",fontSize:13},
+  ibt:{width:36,height:36,borderRadius:10,background:dark?"rgba(255,255,255,.08)":"rgba(0,0,0,.055)",border:"none",display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer"},
+  inp:{width:"100%",background:dark?"rgba(255,255,255,.08)":"rgba(255,255,255,.8)",border:`1.5px solid ${dark?"rgba(255,255,255,.12)":"rgba(0,0,0,.09)"}`,borderRadius:14,padding:"13px 15px",color:dark?"rgba(255,255,255,.92)":"rgba(0,0,0,.88)",fontSize:16,outline:"none"},
+  t1:{color:dark?"rgba(255,255,255,.92)":"rgba(0,0,0,.88)"},
+  t2:{color:dark?"rgba(255,255,255,.55)":"rgba(0,0,0,.50)"},
+  t3:{color:dark?"rgba(255,255,255,.30)":"rgba(0,0,0,.30)"},
+  pbar:{height:5,borderRadius:999,background:dark?"rgba(255,255,255,.1)":"rgba(0,0,0,.07)",overflow:"hidden"},
+  lrow:{display:"flex",alignItems:"center",gap:12,padding:"13px 16px",borderBottom:`1px solid ${dark?"rgba(255,255,255,.05)":"rgba(0,0,0,.05)"}`},
+  chatAI:{background:dark?"#2C2C2E":"white",border:`1px solid ${dark?"rgba(255,255,255,.08)":"rgba(0,0,0,.07)"}`,borderRadius:"18px 18px 18px 4px",padding:"12px 14px",maxWidth:"86%",boxShadow:"0 1px 4px rgba(0,0,0,.06)"},
+  chatUser:{background:"linear-gradient(135deg,#FF8C3A,#D45000)",borderRadius:"18px 18px 4px 18px",padding:"12px 14px",maxWidth:"86%",boxShadow:"0 2px 8px rgba(255,107,0,.2)"},
+  uploadZone:{border:`2px dashed ${dark?"rgba(255,255,255,.15)":"rgba(0,0,0,.15)"}`,borderRadius:18,background:dark?"rgba(255,255,255,.04)":"rgba(255,255,255,.6)",padding:"28px 20px",display:"flex",flexDirection:"column",alignItems:"center",gap:10,cursor:"pointer"},
+  seg:{background:dark?"rgba(255,255,255,.08)":"rgba(0,0,0,.07)",borderRadius:10,padding:2,display:"flex",gap:2,marginBottom:14},
+  pill:(sel)=>({padding:"11px 15px",borderRadius:14,border:`1.5px solid ${sel?"rgba(255,107,0,.35)":"rgba(0,0,0,.08)"}`,background:sel?"rgba(255,107,0,.1)":dark?"rgba(255,255,255,.06)":"rgba(255,255,255,.7)",cursor:"pointer",fontSize:14,fontWeight:sel?700:500,color:sel?"#FF6B00":dark?"rgba(255,255,255,.6)":"rgba(0,0,0,.5)",textAlign:"center"}),
+  segi:(act)=>({flex:1,padding:"7px 4px",borderRadius:8,fontSize:12,fontWeight:act?600:500,textAlign:"center",cursor:"pointer",background:act?dark?"rgba(255,255,255,.14)":"white":"transparent",color:act?dark?"rgba(255,255,255,.92)":"rgba(0,0,0,.88)":dark?"rgba(255,255,255,.45)":"rgba(0,0,0,.45)",boxShadow:act?"0 1px 4px rgba(0,0,0,.12)":"none"}),
+  badge:(type)=>{const m={a:["rgba(255,107,0,.1)","#FF6B00"],b:["rgba(0,122,255,.1)","#007AFF"],g:["rgba(52,199,89,.12)","#34C759"],p:["rgba(175,82,222,.12)","#AF52DE"],y:["rgba(255,149,0,.12)","#FF9500"],pk:["rgba(255,45,85,.1)","#FF2D55"]};const[bg,c]=m[type]||m.a;return{display:"inline-flex",alignItems:"center",gap:4,padding:"3px 9px",borderRadius:999,fontSize:11,fontWeight:700,background:bg,color:c}},
+  tag:(type)=>{const m={ok:["rgba(52,199,89,.1)","#34C759","rgba(52,199,89,.2)"],no:["rgba(255,45,85,.08)","#FF2D55","rgba(255,45,85,.2)"],mod:["rgba(255,149,0,.1)","#FF9500","rgba(255,149,0,.2)"]};const[bg,c,bd]=m[type]||m.ok;return{display:"inline-flex",alignItems:"center",gap:5,padding:"5px 11px",borderRadius:999,fontSize:12,fontWeight:600,background:bg,color:c,border:`1px solid ${bd}`}},
+});
+
+// ─── ONBOARDING ───────────────────────────────────────────────────────────────
+const EQUIP=[
+  {id:"gym_full",l:"Gimnasio completo",d:"Barras, máquinas, cables"},
+  {id:"gym_basic",l:"Gimnasio básico",d:"Mancuernas y pesas libres"},
+  {id:"calistenia",l:"Calistenia / Outdoor",d:"Barras, paralelas, corporal"},
+  {id:"home_eq",l:"Casa equipada",d:"Mancuernas, bandas, rack"},
+  {id:"home_body",l:"Casa sin equipo",d:"Solo peso corporal"},
+  {id:"custom",l:"Equipamiento propio",d:"Especifica lo que tienes"},
+];
+
+function Onboarding({onDone,dark}){
+  const t=T(dark);
+  const[step,setStep]=useState(0);
+  const[d,setD]=useState({goal:"",weight:"",targetWeight:"",height:"",age:"",sex:"",equipment:"",customEquip:"",days:"",experience:"",diet:"",allergies:[],health:[],weighFreq:"weekly",deadline:""});
+  const set=(k,v)=>setD(p=>({...p,[k]:v}));
+  const tog=(k,v)=>setD(p=>({...p,[k]:p[k].includes(v)?p[k].filter(x=>x!==v):[...p[k],v]}));
+  const STEPS=[
+    {title:"¿Cuál es tu objetivo?",sub:"Define la dirección de tu transformación",icon:"target"},
+    {title:"Datos corporales",sub:"Tu punto de partida y meta",icon:"user"},
+    {title:"Fecha límite",sub:"Un plazo crea urgencia real",icon:"flag"},
+    {title:"¿Dónde entrenas?",sub:"La rutina se diseña para tu equipamiento exacto",icon:"dumbbell"},
+    {title:"Nivel y frecuencia",sub:"Para dimensionar correctamente la carga",icon:"bolt"},
+    {title:"Alimentación",sub:"Preferencias y restricciones",icon:"leaf"},
+    {title:"Salud",sub:"Para adaptar entrenamiento y dieta",icon:"info"},
+    {title:"Frecuencia de medición",sub:"Seguimiento del progreso",icon:"scale"},
+  ];
+  const m=STEPS[step];
+  const ok=()=>{if(step===0)return d.goal;if(step===1)return d.weight&&d.height&&d.age&&d.sex;if(step===3)return d.equipment;if(step===4)return d.days&&d.experience;return true;};
+  return(
+    <div style={t.app}>
+      <div style={{flex:1,overflowY:"auto",padding:"52px 22px 0"}}>
+        <div style={{...t.row,marginBottom:28}}>
+          <div style={{width:32,height:32,borderRadius:9,background:"linear-gradient(135deg,#FF8C3A,#D45000)",display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n="bolt" s={15} c="white" w={2}/></div>
+          <span style={{fontSize:17,fontWeight:800,letterSpacing:-.4,...t.t1}}>Better<span style={{background:"linear-gradient(135deg,#FF8C3A,#E55A00)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}}>.AI</span></span>
+        </div>
+        <div style={{display:"flex",gap:5,marginBottom:28}}>
+          {STEPS.map((_,i)=><div key={i} style={{height:5,borderRadius:999,background:i===step?"#FF6B00":"rgba(0,0,0,.14)",transition:"all .28s",flex:i===step?2:1}}/>)}
+        </div>
+        <div className="ain" key={step}>
+          <div style={{width:50,height:50,borderRadius:15,background:"rgba(255,107,0,.1)",border:"1.5px solid rgba(255,107,0,.2)",display:"flex",alignItems:"center",justifyContent:"center",marginBottom:16}}><Ic n={m.icon} s={22} c="#FF6B00" w={1.6}/></div>
+          <div style={{fontSize:26,fontWeight:900,letterSpacing:-.6,marginBottom:4,...t.t1}}>{m.title}</div>
+          <div style={{fontSize:14,marginBottom:22,...t.t2}}>{m.sub}</div>
+          {step===0&&<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:9}}>
+            {[{v:"lose",l:"Perder grasa",i:"fire"},{v:"gain",l:"Ganar músculo",i:"dumbbell"},{v:"recomp",l:"Recomposición",i:"trend"},{v:"health",l:"Mejorar salud",i:"info"},{v:"athletic",l:"Rendimiento",i:"bolt"},{v:"maintain",l:"Mantener",i:"check"}].map(o=>(
+              <div key={o.v} style={{...t.pill(d.goal===o.v),display:"flex",alignItems:"center",gap:8,padding:"12px 14px",justifyContent:"flex-start"}} onClick={()=>set("goal",o.v)}>
+                <Ic n={o.i} s={14} c={d.goal===o.v?"#FF6B00":"rgba(0,0,0,.3)"} w={1.8}/>{o.l}
+              </div>
+            ))}
+          </div>}
+          {step===1&&<div style={{display:"flex",flexDirection:"column",gap:13}}>
+            <div style={{...t.row,gap:11}}>
+              <div style={{flex:1}}><label style={{fontSize:12,fontWeight:600,...t.t2,display:"block",marginBottom:6}}>Peso actual (kg)</label><input style={t.inp} type="number" placeholder="75" value={d.weight} onChange={e=>set("weight",e.target.value)}/></div>
+              <div style={{flex:1}}><label style={{fontSize:12,fontWeight:600,...t.t2,display:"block",marginBottom:6}}>Peso objetivo (kg)</label><input style={t.inp} type="number" placeholder="68" value={d.targetWeight} onChange={e=>set("targetWeight",e.target.value)}/></div>
+            </div>
+            <div style={{...t.row,gap:11}}>
+              <div style={{flex:1}}><label style={{fontSize:12,fontWeight:600,...t.t2,display:"block",marginBottom:6}}>Altura (cm)</label><input style={t.inp} type="number" placeholder="175" value={d.height} onChange={e=>set("height",e.target.value)}/></div>
+              <div style={{flex:1}}><label style={{fontSize:12,fontWeight:600,...t.t2,display:"block",marginBottom:6}}>Edad</label><input style={t.inp} type="number" placeholder="28" value={d.age} onChange={e=>set("age",e.target.value)}/></div>
+            </div>
+            <div style={{...t.row,gap:9}}>{["Hombre","Mujer"].map(s=><div key={s} style={{...t.pill(d.sex===s),flex:1}} onClick={()=>set("sex",s)}>{s}</div>)}</div>
+          </div>}
+          {step===2&&<div style={{display:"flex",flexDirection:"column",gap:13}}>
+            <div><label style={{fontSize:12,fontWeight:600,...t.t2,display:"block",marginBottom:6}}>Fecha límite (opcional)</label><input style={t.inp} type="date" value={d.deadline} onChange={e=>set("deadline",e.target.value)}/></div>
+            <div style={{padding:"14px 16px",borderRadius:16,background:"rgba(255,107,0,.06)",border:"1px solid rgba(255,107,0,.15)"}}><p style={{fontSize:13,...t.t2,lineHeight:1.55}}>El plan se estructura en bloques hacia esta fecha. Sin fecha se usan bloques de 4–8 semanas.</p></div>
+          </div>}
+          {step===3&&<div style={{display:"flex",flexDirection:"column",gap:9}}>
+            {EQUIP.map(o=>(
+              <div key={o.id} onClick={()=>set("equipment",o.id)} style={{borderRadius:16,border:`1.5px solid ${d.equipment===o.id?"rgba(255,107,0,.4)":"rgba(0,0,0,.08)"}`,background:d.equipment===o.id?"rgba(255,107,0,.06)":dark?"#2C2C2E":"white",padding:"13px 16px",cursor:"pointer",display:"flex",alignItems:"center",gap:12}}>
+                <div style={{width:36,height:36,borderRadius:10,background:d.equipment===o.id?"rgba(255,107,0,.12)":"rgba(0,0,0,.05)",display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n="dumbbell" s={17} c={d.equipment===o.id?"#FF6B00":"rgba(0,0,0,.3)"}/></div>
+                <div style={{...t.col,flex:1}}><span style={{fontWeight:700,fontSize:14,...t.t1}}>{o.l}</span><span style={{fontSize:12,...t.t3}}>{o.d}</span></div>
+                {d.equipment===o.id&&<Ic n="check" s={16} c="#FF6B00" w={2.2}/>}
+              </div>
+            ))}
+            {d.equipment==="custom"&&<textarea style={{...t.inp,resize:"none",height:90,fontSize:14}} placeholder="Ej: 2 mancuernas ajustables 20kg, barra olímpica, banco..." value={d.customEquip} onChange={e=>set("customEquip",e.target.value)}/>}
+          </div>}
+          {step===4&&<div style={{display:"flex",flexDirection:"column",gap:14}}>
+            <div><label style={{fontSize:12,fontWeight:600,...t.t2,display:"block",marginBottom:8}}>Días disponibles / semana</label><div style={{...t.row,gap:8}}>{[2,3,4,5,6].map(n=><div key={n} style={{...t.pill(d.days===n),flex:1}} onClick={()=>set("days",n)}>{n}d</div>)}</div></div>
+            <div><label style={{fontSize:12,fontWeight:600,...t.t2,display:"block",marginBottom:8}}>Nivel de experiencia</label><div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:9}}>{["Principiante","Intermedio","Avanzado"].map(l=><div key={l} style={t.pill(d.experience===l)} onClick={()=>set("experience",l)}>{l}</div>)}</div></div>
+          </div>}
+          {step===5&&<div style={{display:"flex",flexDirection:"column",gap:12}}>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>{["Omnívoro","Vegetariano","Vegano","Keto","Mediterránea","Sin preferencia"].map(x=><div key={x} style={t.pill(d.diet===x)} onClick={()=>set("diet",x)}>{x}</div>)}</div>
+            <div><label style={{fontSize:12,fontWeight:600,...t.t2,display:"block",marginBottom:8}}>Alergias / intolerancias</label><div style={{display:"flex",gap:7,flexWrap:"wrap"}}>{["Gluten","Lactosa","Frutos secos","Marisco","Soja","Huevo"].map(a=><div key={a} style={{...t.pill(d.allergies.includes(a)),padding:"8px 13px"}} onClick={()=>tog("allergies",a)}>{a}</div>)}</div></div>
+          </div>}
+          {step===6&&<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>{["Diabetes","Hipertensión","Lesión lumbar","Rodilla/cadera","Corazón","Sin condiciones"].map(h=><div key={h} style={t.pill(d.health.includes(h))} onClick={()=>tog("health",h)}>{h}</div>)}</div>}
+          {step===7&&<div style={{display:"flex",flexDirection:"column",gap:14}}>
+            <div><label style={{fontSize:12,fontWeight:600,...t.t2,display:"block",marginBottom:8}}>Frecuencia de pesaje</label><div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:9}}>{[{v:"daily",l:"Diario"},{v:"3days",l:"Cada 3d"},{v:"weekly",l:"Semanal"}].map(o=><div key={o.v} style={t.pill(d.weighFreq===o.v)} onClick={()=>set("weighFreq",o.v)}>{o.l}</div>)}</div></div>
+          </div>}
+        </div>
+      </div>
+      <div style={{padding:"20px 22px 32px",display:"flex",flexDirection:"column",gap:9}}>
+        <button style={{...t.btnP,width:"100%",opacity:ok()?1:.38}} onClick={()=>step<STEPS.length-1?setStep(s=>s+1):onDone(d)} disabled={!ok()}>
+          {step<STEPS.length-1?"Continuar":"Empezar transformación"}<Ic n="arrowr" s={16} c="white" w={2}/>
+        </button>
+        {step>0&&<button style={{...t.btnP,background:dark?"rgba(255,255,255,.08)":"rgba(0,0,0,.05)",boxShadow:"none",color:dark?"rgba(255,255,255,.7)":"rgba(0,0,0,.6)",width:"100%"}} onClick={()=>setStep(s=>s-1)}>
+          <Ic n="arrowl" s={15} c={dark?"rgba(255,255,255,.7)":"rgba(0,0,0,.6)"} w={1.8}/>Atrás
+        </button>}
+      </div>
+    </div>
+  );
+}
+
+// ─── HOME ─────────────────────────────────────────────────────────────────────
+function HomeTab({profile,dark}){
+  const t=T(dark);
+  const w=parseFloat(profile?.weight||75),tw=parseFloat(profile?.targetWeight||70);
+  const diff=Math.abs(w-tw);
+  const pct=Math.max(5,Math.round(100-diff*10));
+  const goalMap={lose:"Perder grasa",gain:"Ganar músculo",recomp:"Recomposición",health:"Mejorar salud",athletic:"Rendimiento",maintain:"Mantener"};
+  return<>
+    <div style={t.ph}>
+      <div><div style={{fontSize:13,fontWeight:500,...t.t2}}>Buenos días ☀️</div><div style={{fontSize:22,fontWeight:800,letterSpacing:-.5,...t.t1}}>Dashboard</div></div>
+      <div style={t.ibt}><Ic n="bell" s={17} c={dark?"rgba(255,255,255,.5)":"rgba(0,0,0,.5)"}/></div>
+    </div>
+    <div style={t.pc}>
+      <div style={{...t.cAccent}}>
+        <div style={{...t.row,justifyContent:"space-between",alignItems:"flex-start"}}>
+          <div>
+            <div style={{...t.badge("a"),background:"rgba(255,255,255,.22)",color:"rgba(255,255,255,.95)",marginBottom:9}}><Ic n="target" s={9} c="white" w={2}/>{goalMap[profile?.goal]||"Objetivo"}</div>
+            <div style={{fontSize:32,fontWeight:900,letterSpacing:-1,color:"white",lineHeight:1}}>{diff>0?`${diff.toFixed(1)} kg`:"¡Meta!"}</div>
+            <div style={{fontSize:13,color:"rgba(255,255,255,.72)",marginTop:4}}>{diff>0?`para llegar a ${tw} kg`:"Objetivo alcanzado"}</div>
+          </div>
+          <Ring value={pct} max={100} size={74} stroke={6} color="rgba(255,255,255,.95)" bg="rgba(255,255,255,.22)">
+            <span style={{fontSize:15,fontWeight:900,color:"white"}}>{pct}%</span>
+          </Ring>
+        </div>
+        <div style={{height:1,background:"rgba(255,255,255,.18)",margin:"12px 0"}}/>
+        <div style={{display:"flex",justifyContent:"space-around"}}>
+          {[["Actual",`${w}kg`],["Objetivo",`${tw}kg`],["IMC",profile?.height?(w/Math.pow(parseFloat(profile.height)/100,2)).toFixed(1):"—"],["Nivel",profile?.experience||"—"]].map(([l,v])=>(
+            <div key={l} style={{textAlign:"center"}}><div style={{fontSize:15,fontWeight:800,color:"white"}}>{v}</div><div style={{fontSize:10,color:"rgba(255,255,255,.6)",fontWeight:600,textTransform:"uppercase"}}>{l}</div></div>
+          ))}
+        </div>
+      </div>
+      <div style={t.sh}><span style={{fontSize:17,fontWeight:700,...t.t1}}>Hoy</span></div>
+      <div style={{...t.wcard,padding:"4px 0"}}>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr"}}>
+          {[{l:"Cal",v:1240,max:2100,c:"#FF6B00"},{l:"Prot.",v:95,max:160,c:"#007AFF"},{l:"Agua",v:1.4,max:2.5,c:"#00C7BE"},{l:"Pasos",v:6200,max:10000,c:"#FF9500"}].map((r,i)=>(
+            <div key={r.l} style={{display:"flex",flexDirection:"column",alignItems:"center",gap:5,padding:"14px 4px",borderRight:i<3?`1px solid rgba(0,0,0,.05)`:"none"}}>
+              <Ring value={r.v} max={r.max} size={48} stroke={5} color={r.c} bg={dark?"rgba(255,255,255,.08)":undefined}><span style={{fontSize:8,fontWeight:900,...t.t1}}>{Math.round(r.v/r.max*100)}%</span></Ring>
+              <span style={{fontSize:9,fontWeight:700,...t.t3,textTransform:"uppercase"}}>{r.l}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div style={{...t.wcard,padding:16}}>
+        <div style={{...t.row,marginBottom:10}}>
+          <div style={{width:38,height:38,borderRadius:11,background:"rgba(255,107,0,.1)",display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n="sparkle" s={17} c="#FF6B00"/></div>
+          <div style={{...t.col,flex:1}}><span style={{fontWeight:700,fontSize:14,...t.t1}}>Coach IA</span><span style={{fontSize:12,...t.t3}}>Recomendación del día</span></div>
+        </div>
+        <p style={{fontSize:14,...t.t2,lineHeight:1.6}}>Llevas <strong style={t.t1}>7 días</strong> en racha. Hoy toca <strong style={t.t1}>Empuje A</strong>. Tu press banca mejoró un <span style={{background:"linear-gradient(135deg,#FF8C3A,#E55A00)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent",fontWeight:800}}>12%</span> este mes.</p>
+      </div>
+      <div style={{height:8}}/>
+    </div>
+  </>;
+}
+
+// ─── TRAINING ─────────────────────────────────────────────────────────────────
+function TrainingTab({profile,dark}){
+  const t=T(dark);
+  const[view,setView]=useState("main");
+  const[loading,setLoading]=useState(false);
+  const[result,setResult]=useState(null);
+  const[chatMsgs,setChatMsgs]=useState([{role:"ai",text:"Puedo generarte una rutina personalizada o responder cualquier duda sobre tu entrenamiento."}]);
+  const[chatInput,setChatInput]=useState("");
+  const[chatLoad,setChatLoad]=useState(false);
+  const[done,setDone]=useState({});
+  const equip=EQUIP.find(e=>e.id===profile?.equipment)?.l||profile?.customEquip||"Gimnasio completo";
+
+  const generate=async()=>{setLoading(true);const r=await callAI(`diseña rutina para ${equip} ${profile?.days||4}días ${profile?.experience||"Intermedio"}. Formato estructurado con bloques.`,"Eres coach de fitness experto. Responde en español.");setResult(r);setLoading(false);setView("routine");};
+  const sendChat=async(txt)=>{if(!txt.trim())return;setChatMsgs(p=>[...p,{role:"user",text:txt}]);setChatInput("");setChatLoad(true);const r=await callAI(txt,`Coach fitness. Equip:${equip}. Objetivo:${profile?.goal}. Nivel:${profile?.experience}. Responde en español, conciso.`);setChatMsgs(p=>[...p,{role:"ai",text:r}]);setChatLoad(false);};
+
+  const EXS=[{n:"Press Banca",s:"4×8",w:"60 kg",m:"Pecho"},{n:"Press Inclinado",s:"3×10",w:"50 kg",m:"Pecho"},{n:"Aperturas cable",s:"3×12",w:"15 kg",m:"Pecho"},{n:"Press Militar",s:"4×8",w:"45 kg",m:"Hombro"},{n:"Elev. laterales",s:"4×12",w:"10 kg",m:"Hombro"},{n:"Fondos",s:"3×máx",w:"Corporal",m:"Tríceps"}];
+
+  if(view==="live")return(
+    <div style={t.app}>
+      <div style={{flex:1,overflowY:"auto",padding:"52px 16px 0"}}>
+        <div style={{...t.row,marginBottom:18}}>
+          <button style={t.ibt} onClick={()=>setView("main")}><Ic n="arrowl" s={16} c={dark?"rgba(255,255,255,.7)":"rgba(0,0,0,.7)"}/></button>
+          <div style={{...t.col,flex:1}}><span style={{fontWeight:800,fontSize:17,...t.t1}}>Empuje A</span><span style={{fontSize:12,...t.t3}}>{Object.values(done).filter(Boolean).length}/{EXS.length} ejercicios</span></div>
+        </div>
+        <div style={{...t.wcard,padding:"4px 0"}}>
+          {EXS.map((ex,i)=>(
+            <div key={i} style={{...t.lrow,opacity:done[i]?.9:1,cursor:"pointer"}} onClick={()=>setDone(p=>({...p,[i]:!p[i]}))}>
+              <div style={{width:40,height:40,borderRadius:12,background:done[i]?"rgba(52,199,89,.1)":"rgba(255,107,0,.08)",display:"flex",alignItems:"center",justifyContent:"center"}}>
+                <Ic n={done[i]?"check":"dumbbell"} s={18} c={done[i]?"#34C759":"#FF6B00"} w={done[i]?2.2:1.5}/>
+              </div>
+              <div style={{...t.col,flex:1}}><span style={{fontWeight:600,fontSize:14,textDecoration:done[i]?"line-through":"none",...t.t1}}>{ex.n}</span><span style={{fontSize:12,...t.t3}}>{ex.m}</span></div>
+              <div style={{textAlign:"right"}}><div style={{fontWeight:700,fontSize:14,...t.t1}}>{ex.s}</div><div style={{fontSize:12,...t.t3}}>{ex.w}</div></div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div style={{padding:"16px 16px 32px"}}>
+        <button style={{...t.btnP,width:"100%"}} onClick={()=>setView("main")}><Ic n="check" s={17} c="white" w={2}/>Finalizar entrenamiento</button>
+      </div>
+    </div>
+  );
+
+  if(view==="routine")return(
+    <div style={t.app}>
+      <div style={{padding:"52px 16px 12px",...t.row}}><button style={t.ibt} onClick={()=>setView("main")}><Ic n="arrowl" s={16} c={dark?"rgba(255,255,255,.7)":"rgba(0,0,0,.7)"}/></button><span style={{fontWeight:800,fontSize:17,flex:1,...t.t1}}>Rutina personalizada</span></div>
+      <div style={{flex:1,overflowY:"auto",padding:"0 16px 20px"}}>
+        <div style={{...t.wcard,padding:18}}><pre style={{fontSize:13,lineHeight:1.75,...t.t1,whiteSpace:"pre-wrap",fontFamily:"inherit"}}>{result}</pre></div>
+        <button style={{...t.btnP,width:"100%"}} onClick={()=>setView("live")}><Ic n="bolt" s={16} c="white" w={2}/>Iniciar sesión</button>
+      </div>
+    </div>
+  );
+
+  const BLOCKS=[
+    {n:"Bloque 1 — Adaptación",w:"Sem 1–4",f:"Técnica + resistencia muscular",cur:true,pct:55},
+    {n:"Bloque 2 — Hipertrofia I",w:"Sem 5–8",f:"Volumen moderado 3×10–12",cur:false,pct:0},
+    {n:"Bloque 3 — Fuerza",w:"Mes 3–4",f:"Patrones básicos pesados",cur:false,pct:0},
+    {n:"Bloque 4 — Especialización",w:"Mes 5–6",f:"Grupos rezagados + definición",cur:false,pct:0},
+  ];
+
+  return<>
+    <div style={t.ph}>
+      <div style={{fontSize:22,fontWeight:800,letterSpacing:-.5,...t.t1}}>Entrenamiento</div>
+      <div style={t.row}>
+        <button style={t.ibt}><Ic n="calendar" s={17} c={dark?"rgba(255,255,255,.5)":"rgba(0,0,0,.5)"}/></button>
+      </div>
+    </div>
+    <div style={t.pc}>
+      <div style={{...t.wcard,padding:14,marginBottom:12}}>
+        <div style={{...t.row,justifyContent:"space-between"}}>
+          <div style={{...t.col,flex:1}}><span style={{fontWeight:600,fontSize:13,...t.t1}}>{equip}</span><span style={{fontSize:11,...t.t3}}>{profile?.days||4}d/sem · {profile?.experience||"Intermedio"}</span></div>
+          <button style={{...t.btnG,padding:"7px 13px",borderRadius:999,fontSize:12}} onClick={generate} disabled={loading}>
+            {loading?<Dots/>:<><Ic n="sparkle" s={12} c={dark?"rgba(255,255,255,.7)":"rgba(0,0,0,.7)"}/>Generar rutina</>}
+          </button>
+        </div>
+      </div>
+      <div style={{...t.cAccent}}>
+        <div style={{...t.badge("a"),background:"rgba(255,255,255,.22)",color:"rgba(255,255,255,.95)",marginBottom:8,display:"inline-flex"}}><Ic n="calendar" s={9} c="white" w={2}/>HOY</div>
+        <div style={{fontSize:22,fontWeight:800,color:"white",marginBottom:3}}>Empuje A</div>
+        <div style={{fontSize:13,color:"rgba(255,255,255,.72)",marginBottom:12}}>6 ejercicios · ~45 min</div>
+        <button style={{...t.btnW,width:"100%",padding:13,borderRadius:14,justifyContent:"center"}} onClick={()=>setView("live")}><Ic n="bolt" s={15} c="white" w={2}/>Comenzar sesión</button>
+      </div>
+      <div style={t.sh}><span style={{fontSize:17,fontWeight:700,...t.t1}}>Plan por hitos</span></div>
+      {BLOCKS.map((b,i)=>(
+        <div key={i} style={{borderRadius:18,padding:16,marginBottom:10,borderLeft:`3px solid ${b.cur?"#FF6B00":"rgba(0,0,0,.1)"}`,background:dark?"#2C2C2E":"white",boxShadow:b.cur?"0 2px 12px rgba(255,107,0,.12)":"0 1px 3px rgba(0,0,0,.05)"}}>
+          <div style={{...t.row,marginBottom:b.cur?8:0}}>
+            <div style={{width:28,height:28,borderRadius:8,background:b.cur?"rgba(255,107,0,.12)":"rgba(0,0,0,.05)",display:"flex",alignItems:"center",justifyContent:"center"}}><span style={{fontSize:12,fontWeight:900,color:b.cur?"#FF6B00":"rgba(0,0,0,.3)"}}>{i+1}</span></div>
+            <div style={{...t.col,flex:1}}><span style={{fontWeight:700,fontSize:14,...t.t1}}>{b.n}</span><span style={{fontSize:12,...t.t3}}>{b.w}</span></div>
+            {b.cur&&<div style={t.badge("a")}>Activo</div>}
+          </div>
+          {b.cur&&<><div style={t.pbar}><div style={{height:"100%",width:`${b.pct}%`,borderRadius:999,background:"#FF6B00"}}/></div><span style={{fontSize:11,...t.t3,marginTop:6,display:"block"}}>{b.pct}% · {b.f}</span></>}
+          {!b.cur&&<span style={{fontSize:12,...t.t3}}>{b.f}</span>}
+        </div>
+      ))}
+      <div style={t.sh}><span style={{fontSize:17,fontWeight:700,...t.t1}}>Coach IA</span></div>
+      <div style={{...t.wcard,padding:0,overflow:"hidden"}}>
+        <div style={{padding:"12px 16px",maxHeight:200,overflowY:"auto"}}>
+          {chatMsgs.map((m,i)=>(
+            <div key={i} style={{display:"flex",flexDirection:"column",alignItems:m.role==="ai"?"flex-start":"flex-end",marginBottom:8}}>
+              <div style={m.role==="ai"?t.chatAI:t.chatUser}><p style={{fontSize:13,lineHeight:1.6,color:m.role==="ai"?dark?"rgba(255,255,255,.88)":"rgba(0,0,0,.88)":"white"}}>{m.text}</p></div>
+            </div>
+          ))}
+          {chatLoad&&<div style={{...t.chatAI,display:"inline-flex",padding:"12px 14px"}}><Dots/></div>}
+        </div>
+        <div style={{borderTop:`1px solid ${dark?"rgba(255,255,255,.06)":"rgba(0,0,0,.06)"}`,padding:"10px 12px",display:"flex",gap:8}}>
+          <input style={{...t.inp,flex:1,padding:"10px 13px",borderRadius:999,fontSize:14}} placeholder="Pregunta al coach..." value={chatInput} onChange={e=>setChatInput(e.target.value)} onKeyDown={e=>e.key==="Enter"&&sendChat(chatInput)}/>
+          <button style={{...t.ibt,background:chatInput.trim()?"#FF6B00":undefined,border:"none"}} onClick={()=>sendChat(chatInput)} disabled={!chatInput.trim()||chatLoad}>
+            <Ic n="send" s={14} c={chatInput.trim()?"white":"rgba(0,0,0,.2)"} w={1.8}/>
+          </button>
+        </div>
+      </div>
+      <div style={{height:8}}/>
+    </div>
+  </>;
+}
+
+// ─── NUTRITION ────────────────────────────────────────────────────────────────
+function NutritionTab({profile,dark,restrictedFoods}){
+  const t=T(dark);
+  const[view,setView]=useState("today");
+  const[chatMsgs,setChatMsgs]=useState([{role:"ai",text:"Puedo calcular calorías de una foto, ajustar tu nutrición o generar un plan completo."}]);
+  const[chatInput,setChatInput]=useState("");
+  const[chatLoad,setChatLoad]=useState(false);
+  const[mealResult,setMealResult]=useState(null);
+  const[mealLoad,setMealLoad]=useState(false);
+  const[dietPlan,setDietPlan]=useState(null);
+  const[dietLoad,setDietLoad]=useState(false);
+  const[dietStyle,setDietStyle]=useState("balanced");
+  const totalKcal=profile?Math.round((profile.sex==="Mujer"?1600:1900)+(profile.goal==="gain"?300:profile.goal==="lose"?-400:0)):2100;
+  const consumed={kcal:1240,protein:95,carbs:142,fat:38};
+
+  const analyzePhoto=async()=>{setMealLoad(true);const r=await callAI("calcula calorías foto comida. Responde SOLO JSON: {totalKcal,protein,carbs,fat,items:[{name,kcal,portion}],suggestion}","Nutricionista. Solo JSON válido.");try{setMealResult(JSON.parse(r.replace(/```json|```/g,"").trim()));}catch{setMealResult(null);}setMealLoad(false);};
+  const genDiet=async()=>{setDietLoad(true);const r=await callAI(`genera dieta estilo ${dietStyle} para ${profile?.goal}, ${totalKcal}kcal. Excluye: ${restrictedFoods?.join(",")}. En español.`,"Nutricionista experto.");setDietPlan(r);setDietLoad(false);};
+  const sendChat=async(txt)=>{if(!txt.trim())return;setChatMsgs(p=>[...p,{role:"user",text:txt}]);setChatInput("");setChatLoad(true);const r=await callAI(txt,`Nutricionista. ${totalKcal}kcal objetivo. Consumido:${consumed.kcal}kcal. Restringidos:${restrictedFoods?.join(",")}. En español.`);setChatMsgs(p=>[...p,{role:"ai",text:r}]);setChatLoad(false);};
+
+  return<>
+    <div style={t.ph}>
+      <div style={{fontSize:22,fontWeight:800,letterSpacing:-.5,...t.t1}}>Nutrición</div>
+      <button style={t.ibt} onClick={analyzePhoto}><Ic n="camera" s={17} c={dark?"rgba(255,255,255,.5)":"rgba(0,0,0,.5)"}/></button>
+    </div>
+    <div style={t.pc}>
+      <div style={t.seg}>
+        {[["today","Hoy"],["plan","Plan"],["diet","Dieta IA"],["chat","Ajustar"]].map(([k,l])=>(
+          <div key={k} style={t.segi(view===k)} onClick={()=>setView(k)}>{l}</div>
+        ))}
+      </div>
+      {view==="today"&&<>
+        <div style={{...t.wcard,padding:18,marginBottom:12}}>
+          <div style={{...t.row,gap:18}}>
+            <Ring value={consumed.kcal} max={totalKcal} size={96} stroke={8} color="#FF6B00" bg={dark?"rgba(255,255,255,.08)":undefined}>
+              <div style={{textAlign:"center"}}><div style={{fontSize:18,fontWeight:900,letterSpacing:-.5,...t.t1}}>{consumed.kcal}</div><div style={{fontSize:9,...t.t3,fontWeight:700}}>KCAL</div></div>
+            </Ring>
+            <div style={{flex:1}}>
+              {[{n:"Proteína",v:consumed.protein,max:160,c:"#007AFF"},{n:"Carbos",v:consumed.carbs,max:230,c:"#FF9500"},{n:"Grasas",v:consumed.fat,max:70,c:"#FF2D55"}].map(m=>(
+                <div key={m.n} style={{marginBottom:9}}>
+                  <div style={{...t.row,justifyContent:"space-between",marginBottom:4}}><span style={{fontSize:12,fontWeight:600,...t.t2}}>{m.n}</span><span style={{fontSize:12,fontWeight:700,...t.t1}}>{m.v}<span style={{...t.t3,fontWeight:500}}>/{m.max}g</span></span></div>
+                  <div style={t.pbar}><div style={{height:"100%",width:`${Math.min(m.v/m.max*100,100)}%`,borderRadius:999,background:m.c}}/></div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div style={{...t.wcard,padding:16}}>
+          <div style={{fontWeight:700,marginBottom:8,fontSize:15,...t.t1}}>Fotografía tu comida</div>
+          <p style={{fontSize:13,...t.t2,marginBottom:12,lineHeight:1.55}}>Sube una foto y la IA recalcula las calorías del día automáticamente.</p>
+          <button style={{...t.btnP,width:"100%",padding:13}} onClick={analyzePhoto} disabled={mealLoad}>
+            {mealLoad?<Dots/>:<><Ic n="camera" s={15} c="white"/>Analizar foto de comida</>}
+          </button>
+          {mealResult&&<div style={{marginTop:12,padding:12,borderRadius:14,background:"rgba(52,199,89,.07)",border:"1px solid rgba(52,199,89,.18)"}}>
+            <div style={{fontWeight:700,marginBottom:6,...t.t1}}>{mealResult.totalKcal} kcal detectadas</div>
+            {mealResult.items?.map(it=><div key={it.name} style={{...t.row,justifyContent:"space-between",padding:"4px 0"}}><span style={{fontSize:13,...t.t2}}>{it.name} <span style={t.t3}>{it.portion}</span></span><span style={{fontSize:13,fontWeight:700,...t.t1}}>{it.kcal} kcal</span></div>)}
+            {mealResult.suggestion&&<div style={{marginTop:8,fontSize:13,color:"#34C759",fontWeight:600}}>{mealResult.suggestion}</div>}
+          </div>}
+        </div>
+      </>}
+      {view==="plan"&&<>
+        <div style={{...t.cAccent}}>
+          <div style={{fontSize:21,fontWeight:800,color:"white",marginBottom:10,letterSpacing:-.4}}>Mediterránea<br/>Alta en Proteína</div>
+          <div style={{display:"flex",justifyContent:"space-around"}}>
+            {[[`${totalKcal}`,"kcal/día"],["160g","proteína"],["230g","carbos"],["70g","grasas"]].map(([val,u])=>(
+              <div key={u} style={{textAlign:"center"}}><div style={{fontSize:16,fontWeight:800,color:"white"}}>{val}</div><div style={{fontSize:10,color:"rgba(255,255,255,.62)"}}>{u}</div></div>
+            ))}
+          </div>
+        </div>
+        {["Lunes","Martes","Miércoles","Jueves","Viernes"].map(day=>(
+          <div key={day} style={{...t.wcard,padding:"14px 16px",marginBottom:10}}>
+            <div style={{fontWeight:800,fontSize:15,marginBottom:10,...t.t1}}>{day}</div>
+            {[{m:"Desayuno",d:"Tortilla 3 claras + tostada integral + café"},{m:"Almuerzo",d:"Merluza 200g + patata cocida + ensalada"},{m:"Cena",d:"Pechuga 200g + verduras vapor + yogur"},{m:"Snack",d:"Fruta + 30g frutos secos"}].map(x=>(
+              <div key={x.m} style={{...t.row,padding:"6px 0",borderBottom:"1px solid rgba(0,0,0,.05)",gap:9}}>
+                <span style={{fontSize:11,fontWeight:700,color:"#FF6B00",width:68,flexShrink:0}}>{x.m}</span>
+                <span style={{fontSize:13,...t.t2,flex:1,lineHeight:1.4}}>{x.d}</span>
+              </div>
+            ))}
+          </div>
+        ))}
+      </>}
+      {view==="diet"&&<>
+        <div style={{...t.wcard,padding:16,marginBottom:12}}>
+          <div style={{fontWeight:700,marginBottom:10,fontSize:15,...t.t1}}>Estilo de dieta</div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:14}}>
+            {[{v:"balanced",l:"Equilibrada"},{v:"strict",l:"Estricta"},{v:"flexible",l:"Flexible"},{v:"gourmet",l:"Gourmet"}].map(o=>(
+              <div key={o.v} style={t.pill(dietStyle===o.v)} onClick={()=>setDietStyle(o.v)}>{o.l}</div>
+            ))}
+          </div>
+          {restrictedFoods?.length>0&&<div style={{padding:"10px 12px",borderRadius:12,background:"rgba(255,45,85,.06)",border:"1px solid rgba(255,45,85,.15)",marginBottom:12}}>
+            <span style={{fontSize:12,color:"#FF2D55",fontWeight:600}}>🚫 Se excluyen: {restrictedFoods.slice(0,4).join(", ")}{restrictedFoods.length>4?` +${restrictedFoods.length-4}`:""}</span>
+          </div>}
+          <button style={{...t.btnP,width:"100%",padding:14}} onClick={genDiet} disabled={dietLoad}>
+            {dietLoad?<Dots/>:<><Ic n="sparkle" s={16} c="white"/>Generar dieta personalizada</>}
+          </button>
+        </div>
+        {dietPlan&&<div style={{...t.wcard,padding:16}}><pre style={{fontSize:13,lineHeight:1.75,...t.t1,whiteSpace:"pre-wrap",fontFamily:"inherit"}}>{dietPlan}</pre></div>}
+      </>}
+      {view==="chat"&&<>
+        <div style={{...t.wcard,padding:0,overflow:"hidden",marginBottom:12}}>
+          <div style={{padding:"12px 16px",maxHeight:300,overflowY:"auto"}}>
+            {chatMsgs.map((m,i)=>(
+              <div key={i} style={{display:"flex",flexDirection:"column",alignItems:m.role==="ai"?"flex-start":"flex-end",marginBottom:8}}>
+                <div style={m.role==="ai"?t.chatAI:t.chatUser}><p style={{fontSize:14,lineHeight:1.6,color:m.role==="ai"?dark?"rgba(255,255,255,.88)":"rgba(0,0,0,.88)":"white"}}>{m.text}</p></div>
+              </div>
+            ))}
+            {chatLoad&&<div style={{...t.chatAI,display:"inline-flex",padding:"12px 14px"}}><Dots/></div>}
+          </div>
+          <div style={{borderTop:`1px solid ${dark?"rgba(255,255,255,.06)":"rgba(0,0,0,.06)"}`,padding:"10px 12px",display:"flex",gap:8}}>
+            <input style={{...t.inp,flex:1,padding:"10px 13px",borderRadius:999,fontSize:14}} placeholder="Ej: comí pizza hoy, ¿qué ceno?" value={chatInput} onChange={e=>setChatInput(e.target.value)} onKeyDown={e=>e.key==="Enter"&&sendChat(chatInput)}/>
+            <button style={{...t.ibt,background:chatInput.trim()?"#FF6B00":undefined,border:"none"}} onClick={()=>sendChat(chatInput)} disabled={!chatInput.trim()||chatLoad}>
+              <Ic n="send" s={14} c={chatInput.trim()?"white":"rgba(0,0,0,.2)"} w={1.8}/>
+            </button>
+          </div>
+        </div>
+        <div style={{display:"flex",flexWrap:"wrap",gap:7}}>
+          {["Comí fuera al mediodía","Desayuno copioso","¿Qué ceno con lo que queda?","Ajusta mis macros"].map(s=>(
+            <button key={s} style={{padding:"8px 12px",borderRadius:999,border:"1.5px solid rgba(0,0,0,.09)",background:dark?"rgba(255,255,255,.08)":"rgba(255,255,255,.8)",fontSize:13,fontWeight:500,color:dark?"rgba(255,255,255,.6)":"rgba(0,0,0,.5)",cursor:"pointer"}} onClick={()=>sendChat(s)}>{s}</button>
+          ))}
+        </div>
+      </>}
+      <div style={{height:8}}/>
+    </div>
+  </>;
+}
+
+// ─── GUT HEALTH ───────────────────────────────────────────────────────────────
+const GUT_R_DEF=["Cebolla","Ajo","Trigo","Lactosa","Legumbres","Sorbitol","Fructosa alta"];
+const GUT_OK_DEF=["Arroz","Pollo","Zanahoria","Calabacín","Plátano","Patata","Aceite oliva","Huevo","Pavo"];
+const CQ=[
+  {id:"pain",label:"¿Tienes dolor o molestia abdominal?",type:"scale",low:"Sin dolor",high:"Dolor intenso"},
+  {id:"bloating",label:"¿Notas hinchazón?",type:"scale",low:"Sin hinchazón",high:"Muy hinchada"},
+  {id:"energy",label:"¿Cómo está tu energía?",type:"mood"},
+  {id:"sleep",label:"¿Has dormido bien?",type:"yesno"},
+  {id:"bowel",label:"¿Has podido ir al baño?",type:"yesno"},
+];
+
+function GutHealthTab({dark,onRestrictedChange}){
+  const t=T(dark);
+  const[view,setView]=useState("home");
+  const[msgs,setMsgs]=useState([{role:"ai",text:"Sistema activo. Puedes contarme cómo te encuentras, preguntar si puedes tomar algún alimento, o pedir recomendaciones."}]);
+  const[input,setInput]=useState("");
+  const[loading,setLoading]=useState(false);
+  const[checkinDone,setCheckinDone]=useState(false);
+  const[ci,setCi]=useState({});
+  const[cStep,setCStep]=useState(0);
+  const[restricted,setRestricted]=useState(GUT_R_DEF);
+  const[okFoods,setOkFoods]=useState(GUT_OK_DEF);
+  const[newR,setNewR]=useState(""), [newO,setNewO]=useState("");
+  const[scanFood,setScanFood]=useState(""), [scanResult,setScanResult]=useState(null), [scanning,setScanning]=useState(false);
+  const endRef=useRef(null);
+
+  useEffect(()=>{if(endRef.current)endRef.current.scrollIntoView({behavior:"smooth"});},[msgs,loading]);
+  useEffect(()=>{onRestrictedChange?.(restricted);},[restricted]);
+
+  const sys=()=>`Asistente salud digestiva. Directo y profesional. Problemáticos:${restricted.join(",")}. Seguros:${okFoods.join(",")}. Español. Máx 2 párrafos.`;
+  const send=async(txt)=>{if(!txt.trim())return;setMsgs(p=>[...p,{role:"user",text:txt}]);setInput("");setLoading(true);const r=await callAI(txt,sys());setMsgs(p=>[...p,{role:"ai",text:r}]);setLoading(false);};
+  const analyzeFood=async(food)=>{setScanning(true);setScanResult(null);const r=await callAI(`analiza alimento: "${food}". Responde SOLO JSON: {"status":"ok"|"warn"|"no","title":"","verdict":"","reason":"","tip":"","alternatives":[]}`,sys());try{setScanResult(JSON.parse(r.replace(/```json|```/g,"").trim()));}catch{setScanResult({status:"warn",title:food,verdict:"Consulta tu médico",reason:"No se pudo analizar correctamente.",tip:"",alternatives:[]});}setScanning(false);};
+  const doCheckin=async()=>{setCheckinDone(true);setView("chat");const summary=`Registro: dolor ${ci.pain||"?"}/5, hinchazón ${ci.bloating||"?"}/5, energía "${ci.energy||"?"}", sueño:${ci.sleep||"?"}, baño:${ci.bowel||"?"}. Dame recomendaciones para hoy.`;setLoading(true);const r=await callAI(summary,sys());setMsgs(p=>[...p,{role:"ai",text:r}]);setLoading(false);};
+  const advStep=()=>{if(cStep<CQ.length-1)setCStep(s=>s+1);else doCheckin();};
+
+  if(view==="setup")return(
+    <div style={{...t.app}}>
+      <div style={{...t.ph,paddingBottom:8}}>
+        <div style={t.row}><button style={t.ibt} onClick={()=>setView("home")}><Ic n="arrowl" s={16} c={dark?"rgba(255,255,255,.7)":"rgba(0,0,0,.7)"}/></button><span style={{fontWeight:800,fontSize:17,...t.t1}}>Perfil digestivo</span></div>
+      </div>
+      <div style={{flex:1,overflowY:"auto",padding:"0 16px 20px"}}>
+        {[{title:"Alimentos problemáticos",c:"#FF2D55",bg:"rgba(255,45,85,.09)",list:restricted,setList:setRestricted,newVal:newR,setNew:setNewR,type:"no"},
+          {title:"Alimentos seguros",c:"#34C759",bg:"rgba(52,199,89,.09)",list:okFoods,setList:setOkFoods,newVal:newO,setNew:setNewO,type:"ok"}].map(sec=>(
+          <div key={sec.title} style={{...t.wcard,padding:16,marginBottom:12}}>
+            <div style={{...t.row,marginBottom:12}}><div style={{width:32,height:32,borderRadius:10,background:sec.bg,display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n={sec.type==="no"?"x":"check"} s={14} c={sec.c} w={2.2}/></div><span style={{fontWeight:700,fontSize:15,...t.t1}}>{sec.title}</span></div>
+            <div style={{display:"flex",flexWrap:"wrap",gap:7,marginBottom:12}}>
+              {sec.list.map(f=><div key={f} style={{...t.tag(sec.type),cursor:"pointer"}} onClick={()=>sec.setList(p=>p.filter(x=>x!==f))}>{f} <Ic n="x" s={10} c={sec.c} w={2.5}/></div>)}
+            </div>
+            <div style={{...t.row,gap:8}}>
+              <input style={{...t.inp,flex:1,padding:"9px 13px",fontSize:14}} placeholder="Añadir..." value={sec.newVal} onChange={e=>sec.setNew(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&sec.newVal.trim()){sec.setList(p=>[...p,sec.newVal.trim()]);sec.setNew("");}}}/>
+              <button style={{background:sec.bg,color:sec.c,border:"none",padding:"9px 14px",borderRadius:12,fontWeight:700,fontSize:13,cursor:"pointer"}} onClick={()=>{if(sec.newVal.trim()){sec.setList(p=>[...p,sec.newVal.trim()]);sec.setNew("");}}}>+ Añadir</button>
+            </div>
+          </div>
+        ))}
+        <button style={{...t.btnP,width:"100%"}} onClick={()=>setView("home")}><Ic n="check" s={16} c="white" w={2}/>Guardar</button>
+      </div>
+    </div>
+  );
+
+  if(view==="scan")return(
+    <div style={{...t.app}}>
+      <div style={{...t.ph,paddingBottom:8}}>
+        <div style={t.row}><button style={t.ibt} onClick={()=>{setView("home");setScanResult(null);setScanFood("");}}><Ic n="arrowl" s={16} c={dark?"rgba(255,255,255,.7)":"rgba(0,0,0,.7)"}/></button><span style={{fontWeight:800,fontSize:17,...t.t1}}>¿Puedo comer esto?</span></div>
+      </div>
+      <div style={{flex:1,overflowY:"auto",padding:"0 16px 20px"}}>
+        <div style={{...t.wcard,padding:16,marginBottom:12}}>
+          <div style={{...t.row,gap:8}}>
+            <input style={{...t.inp,flex:1}} placeholder="Escribe el alimento..." value={scanFood} onChange={e=>setScanFood(e.target.value)} onKeyDown={e=>e.key==="Enter"&&scanFood.trim()&&analyzeFood(scanFood)}/>
+            <button style={{...t.btnP,padding:"13px 16px",borderRadius:14,opacity:scanFood.trim()&&!scanning?1:.5}} onClick={()=>scanFood.trim()&&analyzeFood(scanFood)} disabled={!scanFood.trim()||scanning}>
+              {scanning?<Dots/>:"Analizar"}
+            </button>
+          </div>
+        </div>
+        {!scanResult&&!scanning&&<div style={{display:"flex",flexWrap:"wrap",gap:7}}>
+          {["Aguacate","Yogur griego","Espinacas","Salmón","Lentejas","Pan integral","Kefir","Brócoli","Mango"].map(f=>(
+            <button key={f} style={{padding:"8px 13px",borderRadius:999,border:"1.5px solid rgba(0,0,0,.09)",background:dark?"rgba(255,255,255,.08)":"rgba(255,255,255,.8)",fontSize:13,fontWeight:500,color:dark?"rgba(255,255,255,.6)":"rgba(0,0,0,.5)",cursor:"pointer"}} onClick={()=>{setScanFood(f);analyzeFood(f);}}>{f}</button>
+          ))}
+        </div>}
+        {scanResult&&!scanning&&(
+          <div style={{borderRadius:18,padding:16,background:scanResult.status==="ok"?"rgba(52,199,89,.07)":scanResult.status==="warn"?"rgba(255,149,0,.07)":"rgba(255,45,85,.07)",border:`1.5px solid ${scanResult.status==="ok"?"rgba(52,199,89,.25)":scanResult.status==="warn"?"rgba(255,149,0,.25)":"rgba(255,45,85,.25)"}`}}>
+            <div style={{...t.row,marginBottom:10}}>
+              <span style={{fontSize:26}}>{scanResult.status==="ok"?"✅":scanResult.status==="warn"?"⚠️":"🚫"}</span>
+              <div style={{...t.col,flex:1}}><span style={{fontWeight:800,fontSize:17,...t.t1}}>{scanResult.title}</span><span style={{fontSize:13,fontWeight:600,color:scanResult.status==="ok"?"#34C759":scanResult.status==="warn"?"#FF9500":"#FF2D55"}}>{scanResult.verdict}</span></div>
+            </div>
+            <p style={{fontSize:14,...t.t1,lineHeight:1.55,marginBottom:scanResult.tip?10:0}}>{scanResult.reason}</p>
+            {scanResult.tip&&<div style={{fontSize:13,...t.t2,background:"rgba(255,255,255,.7)",borderRadius:10,padding:"9px 12px",marginBottom:10}}>💡 {scanResult.tip}</div>}
+            {scanResult.alternatives?.length>0&&<div style={{display:"flex",gap:7,flexWrap:"wrap"}}>{scanResult.alternatives.map(a=><span key={a} style={t.tag("ok")}>{a}</span>)}</div>}
+            <button style={{...t.btnG,width:"100%",marginTop:12,borderRadius:12}} onClick={()=>{setScanResult(null);setScanFood("");}}>Analizar otro</button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  if(view==="checkin"){
+    const q=CQ[cStep];
+    return(
+      <div style={{...t.app,padding:"52px 22px 28px",overflowY:"auto"}}>
+        <div style={{...t.row,marginBottom:32}}>
+          <button style={t.ibt} onClick={()=>cStep>0?setCStep(s=>s-1):setView("home")}><Ic n="arrowl" s={16} c={dark?"rgba(255,255,255,.7)":"rgba(0,0,0,.7)"}/></button>
+          <div style={{flex:1}}/>
+          <div style={{display:"flex",gap:5}}>{CQ.map((_,i)=><div key={i} style={{height:5,width:i===cStep?20:5,borderRadius:999,background:i===cStep?"#007AFF":"rgba(0,0,0,.14)",transition:"all .28s"}}/>)}</div>
+        </div>
+        <div style={{fontSize:24,fontWeight:800,letterSpacing:-.5,marginBottom:24,...t.t1}}>{q.label}</div>
+        {q.type==="scale"&&<>
+          <div style={{...t.row,justifyContent:"space-between",marginBottom:8}}><span style={{fontSize:12,...t.t3}}>{q.low}</span><span style={{fontSize:12,...t.t3}}>{q.high}</span></div>
+          <div style={{...t.row,gap:10}}>
+            {[1,2,3,4,5].map(n=><div key={n} onClick={()=>{setCi(p=>({...p,[q.id]:n}));setTimeout(advStep,280);}}
+              style={{flex:1,aspectRatio:"1",borderRadius:14,display:"flex",alignItems:"center",justifyContent:"center",fontSize:18,fontWeight:800,cursor:"pointer",background:ci[q.id]===n?"#007AFF":dark?"rgba(255,255,255,.08)":"rgba(255,255,255,.8)",color:ci[q.id]===n?"white":dark?"rgba(255,255,255,.6)":"rgba(0,0,0,.5)",border:`1.5px solid ${ci[q.id]===n?"#007AFF":"rgba(0,0,0,.09)"}`,transform:ci[q.id]===n?"scale(1.06)":"scale(1)"}}>{n}</div>)}
+          </div>
+        </>}
+        {q.type==="mood"&&<div style={{...t.row,gap:12,justifyContent:"center"}}>
+          {[{v:"Mala",e:"😞"},{v:"Regular",e:"😐"},{v:"Bien",e:"😊"},{v:"Muy bien",e:"😄"}].map(o=><div key={o.v} onClick={()=>{setCi(p=>({...p,[q.id]:o.v}));setTimeout(advStep,280);}}
+            style={{flex:1,padding:"16px 8px",borderRadius:16,textAlign:"center",cursor:"pointer",background:ci[q.id]===o.v?"rgba(0,122,255,.1)":dark?"rgba(255,255,255,.08)":"rgba(255,255,255,.8)",border:`1.5px solid ${ci[q.id]===o.v?"rgba(0,122,255,.35)":"rgba(0,0,0,.09)"}`}}>
+            <div style={{fontSize:24}}>{o.e}</div><div style={{fontSize:11,fontWeight:600,...t.t3,marginTop:4}}>{o.v}</div>
+          </div>)}
+        </div>}
+        {q.type==="yesno"&&<div style={{...t.row,gap:12}}>
+          {[{v:"Sí",c:"#34C759",bg:"rgba(52,199,89,.09)",bd:"rgba(52,199,89,.28)"},{v:"No",c:"#FF2D55",bg:"rgba(255,45,85,.07)",bd:"rgba(255,45,85,.22)"}].map(o=><div key={o.v} onClick={()=>{setCi(p=>({...p,[q.id]:o.v}));setTimeout(advStep,280);}}
+            style={{flex:1,padding:22,borderRadius:18,textAlign:"center",cursor:"pointer",background:o.bg,border:`1.5px solid ${o.bd}`,fontWeight:800,fontSize:18,color:o.c}}>{o.v}</div>)}
+        </div>}
+      </div>
+    );
+  }
+
+  if(view==="chat")return(
+    <div style={{...t.app}}>
+      <div style={{...t.ph,paddingBottom:8}}>
+        <div style={t.row}>
+          <button style={t.ibt} onClick={()=>setView("home")}><Ic n="arrowl" s={16} c={dark?"rgba(255,255,255,.7)":"rgba(0,0,0,.7)"}/></button>
+          <div style={{flex:1,textAlign:"center"}}><div style={{fontWeight:700,fontSize:15,...t.t1}}>Asistente digestivo</div><div style={{fontSize:12,color:"#34C759",fontWeight:600}}>Activo · IA</div></div>
+          <button style={t.ibt} onClick={()=>setView("scan")}><Ic n="scan" s={16} c="#007AFF"/></button>
+        </div>
+      </div>
+      <div style={{flex:1,overflowY:"auto",padding:"4px 16px 0"}}>
+        {msgs.map((m,i)=>(
+          <div key={i} style={{display:"flex",flexDirection:"column",alignItems:m.role==="ai"?"flex-start":"flex-end",marginBottom:9}}>
+            <div style={m.role==="ai"?t.chatAI:t.chatUser}><p style={{fontSize:14,lineHeight:1.6,color:m.role==="ai"?dark?"rgba(255,255,255,.88)":"rgba(0,0,0,.88)":"white",whiteSpace:"pre-wrap"}}>{m.text}</p></div>
+          </div>
+        ))}
+        {loading&&<div style={{...t.chatAI,display:"inline-flex",padding:"12px 14px"}}><Dots/></div>}
+        <div ref={endRef}/>
+      </div>
+      <div style={{padding:"6px 16px 4px",display:"flex",gap:7,overflowX:"auto"}}>
+        {["¿Cómo estoy hoy?","Menú suave","Tengo hinchazón","¿Puedo comer fuera?"].map(s=>(
+          <button key={s} style={{padding:"7px 12px",borderRadius:999,border:"1.5px solid rgba(0,0,0,.09)",background:dark?"rgba(255,255,255,.08)":"rgba(255,255,255,.8)",fontSize:12,fontWeight:500,color:dark?"rgba(255,255,255,.6)":"rgba(0,0,0,.5)",cursor:"pointer",whiteSpace:"nowrap",flexShrink:0}} onClick={()=>send(s)}>{s}</button>
+        ))}
+      </div>
+      <div style={{background:dark?"rgba(28,28,30,.96)":"rgba(249,249,251,.95)",borderTop:`1px solid ${dark?"rgba(255,255,255,.07)":"rgba(0,0,0,.07)"}`,padding:"10px 16px 20px"}}>
+        <div style={{...t.row,gap:8}}>
+          <button style={t.ibt} onClick={()=>setView("scan")}><Ic n="scan" s={16} c="#007AFF"/></button>
+          <input style={{...t.inp,flex:1,padding:"11px 15px",borderRadius:999}} placeholder="Cómo te encuentras hoy..." value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>e.key==="Enter"&&send(input)}/>
+          <button style={{...t.ibt,background:input.trim()?"#007AFF":undefined,border:"none"}} onClick={()=>send(input)} disabled={!input.trim()||loading}>
+            <Ic n="send" s={14} c={input.trim()?"white":"rgba(0,0,0,.2)"} w={1.8}/>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  return<>
+    <div style={t.ph}>
+      <div><div style={{fontSize:13,fontWeight:500,...t.t2}}>Salud digestiva</div><div style={{fontSize:22,fontWeight:800,letterSpacing:-.5,...t.t1}}>Digestión</div></div>
+      <button style={t.ibt} onClick={()=>setView("setup")}><Ic n="edit" s={16} c={dark?"rgba(255,255,255,.5)":"rgba(0,0,0,.5)"}/></button>
+    </div>
+    <div style={t.pc}>
+      {!checkinDone?<div style={{...t.cBlue}}>
+        <div style={{fontSize:13,color:"rgba(255,255,255,.72)",marginBottom:4}}>Registro matutino</div>
+        <div style={{fontSize:20,fontWeight:800,color:"white",marginBottom:8}}>¿Cómo estás hoy?</div>
+        <p style={{fontSize:14,color:"rgba(255,255,255,.8)",lineHeight:1.55,marginBottom:14}}>El asistente analizará tu estado y adaptará las recomendaciones.</p>
+        <button style={{...t.btnW,width:"100%",padding:13,borderRadius:14,justifyContent:"center"}} onClick={()=>setView("checkin")}><Ic n="edit" s={15} c="white"/>Hacer registro</button>
+      </div>:<div style={{...t.wcard,padding:"12px 16px",marginBottom:12}}>
+        <div style={{...t.row,justifyContent:"space-between"}}>
+          <div style={{...t.badge("g")}}>✓ Registro completado</div>
+          <button style={{fontSize:12,fontWeight:600,color:"#007AFF",background:"none",border:"none",cursor:"pointer"}} onClick={()=>{setCheckinDone(false);setCi({});setCStep(0);}}>Repetir</button>
+        </div>
+      </div>}
+      <div style={{...t.row,gap:10,marginBottom:12}}>
+        {[{l:"Chat",i:"sparkle",v:"chat",c:"#007AFF"},{l:"Escanear",i:"scan",v:"scan",c:"#AF52DE"}].map(a=>(
+          <button key={a.l} style={{flex:1,flexDirection:"column",gap:7,padding:"16px 12px",borderRadius:18,background:dark?"#2C2C2E":"white",border:`1px solid ${dark?"rgba(255,255,255,.06)":"rgba(0,0,0,.06)"}`,cursor:"pointer",display:"flex",alignItems:"center"}} onClick={()=>setView(a.v)}>
+            <div style={{width:36,height:36,borderRadius:11,background:`rgba(${a.c==="#007AFF"?"0,122,255":"175,82,222"},.1)`,display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n={a.i} s={18} c={a.c}/></div>
+            <span style={{fontSize:13,fontWeight:700,...t.t1}}>{a.l}</span>
+          </button>
+        ))}
+      </div>
+      <div style={t.sh}><span style={{fontSize:17,fontWeight:700,...t.t1}}>Mis alimentos</span><span style={{fontSize:13,fontWeight:600,color:"#007AFF",cursor:"pointer"}} onClick={()=>setView("setup")}>Editar</span></div>
+      <div style={t.wcard}>
+        {[{label:"Puedo comer",c:"#34C759",list:okFoods,type:"ok"},{label:"Debo evitar",c:"#FF2D55",list:restricted,type:"no"}].map((sec,idx)=>(
+          <div key={sec.label} style={{padding:"13px 16px",borderBottom:idx===0?`1px solid ${dark?"rgba(255,255,255,.05)":"rgba(0,0,0,.05)"}`:undefined}}>
+            <div style={{...t.row,marginBottom:9}}><div style={{width:7,height:7,borderRadius:999,background:sec.c}}/><span style={{fontWeight:700,fontSize:14,...t.t1}}>{sec.label}</span></div>
+            <div style={{display:"flex",flexWrap:"wrap",gap:6}}>
+              {sec.list.slice(0,6).map(f=><span key={f} style={t.tag(sec.type)}>{f}</span>)}
+              {sec.list.length>6&&<span style={{...t.tag("ok"),background:"rgba(0,0,0,.05)",color:"rgba(0,0,0,.3)",border:"none"}}>+{sec.list.length-6}</span>}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div style={{height:8}}/>
+    </div>
+  </>;
+}
+
+// ─── PROGRESS ─────────────────────────────────────────────────────────────────
+function ProgressTab({dark}){
+  const t=T(dark);
+  const[view,setView]=useState("metrics");
+  const[bodyLoad,setBodyLoad]=useState(false);
+  const[bodyResult,setBodyResult]=useState(null);
+  const smokeDays=47;
+  const MLS=[
+    {t:"20 min",d:"Presión arterial normalizada",done:true},
+    {t:"8 h",d:"Niveles de oxígeno normales",done:true},
+    {t:"24 h",d:"Riesgo de infarto empieza a bajar",done:true},
+    {t:"48 h",d:"Nervios de gusto y olfato se regeneran",done:true},
+    {t:"72 h",d:"Respiración notablemente mejor",done:true},
+    {t:"2 sem",d:"Circulación y pulmones mejoran",done:true},
+    {t:"1 mes",d:"Tos y cansancio muy reducidos",done:true},
+    {t:"3 mes",d:"Función pulmonar +30%",done:false},
+    {t:"1 año",d:"Riesgo cardíaco reducido a la mitad",done:false},
+    {t:"5 años",d:"Riesgo ictus = no fumador",done:false},
+    {t:"10 años",d:"Riesgo cáncer pulmón a la mitad",done:false},
+  ];
+
+  const analyzeBody=async()=>{setBodyLoad(true);await new Promise(r=>setTimeout(r,1600));setBodyResult({bodyFat:"17.8%",muscle:"Alta",waist:"~82 cm",chest:"~96 cm",confidence:78,notes:"Complexión mesomorfa con buena base muscular. Grasa abdominal moderada. Para mayor precisión complementa con cinta métrica."});setBodyLoad(false);};
+
+  return<>
+    <div style={t.ph}>
+      <div style={{fontSize:22,fontWeight:800,letterSpacing:-.5,...t.t1}}>Progreso</div>
+      <button style={t.ibt} onClick={analyzeBody}><Ic n="camera" s={17} c={dark?"rgba(255,255,255,.5)":"rgba(0,0,0,.5)"}/></button>
+    </div>
+    <div style={t.pc}>
+      <div style={t.seg}>
+        {[["metrics","Cuerpo"],["photos","Fotos"],["smoke","Sin tabaco"],["history","Historial"]].map(([k,l])=>(
+          <div key={k} style={t.segi(view===k)} onClick={()=>setView(k)}>{l}</div>
+        ))}
+      </div>
+      {view==="metrics"&&<>
+        <div style={{...t.wcard,padding:16,marginBottom:12}}>
+          <div style={{...t.row,marginBottom:10}}>
+            <div style={{width:38,height:38,borderRadius:11,background:"rgba(175,82,222,.1)",display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n="sparkle" s={18} c="#AF52DE"/></div>
+            <div style={{...t.col,flex:1}}><span style={{fontWeight:700,fontSize:15,...t.t1}}>Análisis corporal IA</span><span style={{fontSize:12,...t.t3}}>Foto frontal → estimación de medidas</span></div>
+          </div>
+          <div style={{...t.uploadZone,marginBottom:12}} onClick={analyzeBody}>
+            {bodyLoad?<><Dots/><span style={{fontSize:13,...t.t2}}>Analizando foto...</span></>:<><Ic n="camera" s={26} c="#AF52DE"/><span style={{fontSize:14,fontWeight:600,...t.t2}}>Subir foto frontal</span><span style={{fontSize:12,...t.t3,textAlign:"center"}}>Grok Vision estimará tus medidas</span></>}
+          </div>
+          {bodyResult&&!bodyLoad&&(
+            <div style={{borderRadius:14,background:"rgba(175,82,222,.06)",border:"1px solid rgba(175,82,222,.18)",padding:14}}>
+              <div style={{...t.row,justifyContent:"space-between",marginBottom:10}}>
+                <span style={{fontWeight:700,fontSize:14,...t.t1}}>Resultado estimado</span>
+                <div style={t.badge("p")}>Confianza {bodyResult.confidence}%</div>
+              </div>
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:10}}>
+                {[["% Grasa",bodyResult.bodyFat,"#FF6B00"],["Musculatura",bodyResult.muscle,"#34C759"],["Cintura",bodyResult.waist,"#007AFF"],["Pecho",bodyResult.chest,"#AF52DE"]].map(([l,v,c])=>(
+                  <div key={l} style={{background:dark?"rgba(255,255,255,.06)":"rgba(255,255,255,.8)",borderRadius:11,padding:"10px 12px"}}>
+                    <div style={{fontSize:16,fontWeight:800,color:c}}>{v}</div>
+                    <div style={{fontSize:11,fontWeight:600,...t.t3}}>{l}</div>
+                  </div>
+                ))}
+              </div>
+              <p style={{fontSize:13,...t.t2,lineHeight:1.55}}>{bodyResult.notes}</p>
+            </div>
+          )}
+        </div>
+        <div style={t.sh}><span style={{fontSize:17,fontWeight:700,...t.t1}}>Medidas manuales</span><span style={{fontSize:13,fontWeight:600,color:"#FF6B00"}}>+ Registrar</span></div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:9,marginBottom:12}}>
+          {[{l:"Pecho",v:"96 cm",ch:"-1.5cm",c:"#FF6B00"},{l:"Cintura",v:"82 cm",ch:"-2.0cm",c:"#34C759"},{l:"Cadera",v:"98 cm",ch:"-0.5cm",c:"#007AFF"},{l:"Muslo",v:"58 cm",ch:"+1.0cm",c:"#FF9500"},{l:"Bícep",v:"35 cm",ch:"+0.8cm",c:"#AF52DE"},{l:"% Grasa",v:"18.2%",ch:"-1.4%",c:"#00C7BE"}].map(m=>(
+            <div key={m.l} style={{...t.wcard,padding:13}}>
+              <div style={{fontSize:22,fontWeight:900,letterSpacing:-.5,color:m.c}}>{m.v}</div>
+              <div style={{fontSize:11,fontWeight:600,...t.t2}}>{m.l}</div>
+              <div style={{fontSize:12,color:"#34C759",fontWeight:700}}>{m.ch}</div>
+            </div>
+          ))}
+        </div>
+        <div style={{...t.wcard,padding:18,marginBottom:12}}>
+          <div style={{...t.row,justifyContent:"space-between",marginBottom:14}}>
+            <div><div style={{fontSize:13,...t.t2}}>Peso corporal</div><div style={{fontSize:32,fontWeight:900,letterSpacing:-1.2,...t.t1}}>75.0 <span style={{fontSize:16,...t.t3,fontWeight:500}}>kg</span></div><div style={{fontSize:13,color:"#34C759",fontWeight:700}}>↓ 1.2 kg este mes</div></div>
+            <div style={t.badge("g")}>En marcha</div>
+          </div>
+          <div style={{height:72,display:"flex",alignItems:"flex-end",gap:4}}>
+            {[78,77.5,77,76.8,76.5,76.2,75.9,75.6,75.3,75.0].map((val,i)=>(
+              <div key={i} style={{flex:1,borderRadius:"3px 3px 0 0",background:i===9?"#FF6B00":"rgba(255,107,0,.18)",height:`${((val-74)/5)*100}%`}}/>
+            ))}
+          </div>
+        </div>
+      </>}
+      {view==="photos"&&<>
+        <div style={t.sh}><span style={{fontSize:17,fontWeight:700,...t.t1}}>Fotos de progreso</span><span style={{fontSize:13,fontWeight:600,color:"#FF6B00"}}>+ Añadir</span></div>
+        <div style={{display:"flex",gap:10,overflowX:"auto",paddingBottom:6,marginBottom:14}}>
+          {["10 Mar","3 Mar","24 Feb"].map((date,i)=>(
+            <div key={date} style={{width:110,height:148,borderRadius:18,background:i===0?"linear-gradient(140deg,rgba(255,107,0,.1),rgba(255,149,0,.07))":dark?"rgba(255,255,255,.05)":"rgba(0,0,0,.04)",border:`1px solid ${i===0?"rgba(255,107,0,.2)":"rgba(0,0,0,.08)"}`,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:8,flexShrink:0}}>
+              <Ic n="user" s={28} c={i===0?"rgba(255,107,0,.3)":"rgba(0,0,0,.15)"}/>
+              <span style={{fontSize:11,fontWeight:600,...t.t3}}>{date}</span>
+              {i===0&&<div style={t.badge("a")}>Hoy</div>}
+            </div>
+          ))}
+          <div style={{width:110,height:148,borderRadius:18,border:"1.5px dashed rgba(0,0,0,.12)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:8,cursor:"pointer",flexShrink:0}}>
+            <Ic n="plus" s={22} c="rgba(0,0,0,.2)"/><span style={{fontSize:12,...t.t3}}>Nueva</span>
+          </div>
+        </div>
+      </>}
+      {view==="smoke"&&<>
+        <div style={{...t.cGreen}}>
+          <div style={{fontSize:12,color:"rgba(255,255,255,.75)",marginBottom:2}}>Llevas sin fumar</div>
+          <div style={{fontSize:48,fontWeight:900,color:"white",letterSpacing:-2,lineHeight:1}}>{smokeDays}</div>
+          <div style={{fontSize:16,color:"rgba(255,255,255,.85)",fontWeight:600,marginBottom:12}}>días consecutivos</div>
+          <div style={{display:"flex",justifyContent:"space-around"}}>
+            {[[(smokeDays*6.5).toFixed(0)+"€","Ahorrado"],["~940","Cig. evitados"],["47h","Vida ganada"]].map(([v,l])=>(
+              <div key={l} style={{textAlign:"center"}}><div style={{fontSize:18,fontWeight:800,color:"white"}}>{v}</div><div style={{fontSize:10,color:"rgba(255,255,255,.65)",textTransform:"uppercase"}}>{l}</div></div>
+            ))}
+          </div>
+        </div>
+        <div style={{...t.wcard,padding:16,marginBottom:12}}>
+          <div style={{fontWeight:700,fontSize:15,marginBottom:4,...t.t1}}>¿Tienes ganas de fumar?</div>
+          <p style={{fontSize:13,...t.t2,marginBottom:12,lineHeight:1.55}}>El impulso dura menos de 5 minutos. Usa estas técnicas:</p>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+            {[{e:"🌬️",l:"Respiración 4-7-8"},{e:"🚶",l:"Caminar 5 min"},{e:"💧",l:"Beber agua fría"},{e:"🧊",l:"Hielo en muñecas"}].map(ti=>(
+              <div key={ti.l} style={{padding:12,borderRadius:14,background:"rgba(52,199,89,.07)",border:"1px solid rgba(52,199,89,.18)",textAlign:"center",cursor:"pointer"}}>
+                <div style={{fontSize:22,marginBottom:4}}>{ti.e}</div><div style={{fontSize:12,fontWeight:600,...t.t2}}>{ti.l}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div style={t.sh}><span style={{fontSize:17,fontWeight:700,...t.t1}}>Hitos de recuperación</span></div>
+        <div style={{...t.wcard,padding:"4px 0"}}>
+          {MLS.map((m,i)=>(
+            <div key={i} style={{...t.lrow,opacity:m.done?1:.5}}>
+              <div style={{width:36,height:36,borderRadius:11,background:m.done?"rgba(52,199,89,.1)":"rgba(0,0,0,.04)",border:`1px solid ${m.done?"rgba(52,199,89,.25)":"rgba(0,0,0,.08)"}`,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
+                <Ic n={m.done?"check":"clock"} s={15} c={m.done?"#34C759":"rgba(0,0,0,.2)"} w={m.done?2.2:1.5}/>
+              </div>
+              <div style={{...t.col,flex:1}}><span style={{fontWeight:700,fontSize:14,...t.t1}}>{m.t}</span><span style={{fontSize:12,...t.t3,lineHeight:1.4}}>{m.d}</span></div>
+              {m.done&&<div style={t.badge("g")}>✓</div>}
+            </div>
+          ))}
+        </div>
+      </>}
+      {view==="history"&&<>
+        <div style={t.sh}><span style={{fontSize:17,fontWeight:700,...t.t1}}>Registros</span></div>
+        {[{date:"10 Mar",weight:75.0,note:"Check-in semanal · análisis IA",mood:"🔥"},{date:"3 Mar",weight:75.6,note:"Completó semana 3 del bloque",mood:"💪"},{date:"24 Feb",weight:76.2,note:"Inicio de programa",mood:"🌱"}].map((c,i)=>(
+          <div key={i} style={{display:"flex",gap:12,paddingBottom:16}}>
+            <div style={{width:36,height:36,borderRadius:11,background:i===0?"rgba(255,107,0,.1)":"rgba(0,0,0,.04)",border:`1px solid ${i===0?"rgba(255,107,0,.22)":"rgba(0,0,0,.08)"}`,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
+              <Ic n="check" s={14} c={i===0?"#FF6B00":"rgba(0,0,0,.2)"} w={2}/>
+            </div>
+            <div style={{...t.wcard,flex:1,padding:"12px 14px"}}>
+              <div style={{...t.row,justifyContent:"space-between"}}>
+                <div style={{...t.row,gap:7}}><span style={{fontWeight:700,fontSize:14,...t.t1}}>{c.weight} kg</span><span style={{fontSize:16}}>{c.mood}</span></div>
+                <span style={{fontSize:12,...t.t3}}>{c.date}</span>
+              </div>
+              <span style={{fontSize:13,...t.t2,marginTop:4,display:"block"}}>{c.note}</span>
+            </div>
+          </div>
+        ))}
+      </>}
+      <div style={{height:8}}/>
+    </div>
+  </>;
+}
+
+// ─── SETTINGS ─────────────────────────────────────────────────────────────────
+function SettingsTab({dark,onTheme,apiKey,onApiKey}){
+  const t=T(dark);
+  const[keyInput,setKeyInput]=useState(apiKey||"");
+  const[saved,setSaved]=useState(false);
+  const[showKey,setShowKey]=useState(false);
+  const save=()=>{_apiKey=keyInput.trim();onApiKey(keyInput.trim());setSaved(true);setTimeout(()=>setSaved(false),2000);};
+  return<>
+    <div style={t.ph}><div style={{fontSize:22,fontWeight:800,letterSpacing:-.5,...t.t1}}>Ajustes</div></div>
+    <div style={t.pc}>
+      <div style={{fontSize:13,fontWeight:700,...t.t3,textTransform:"uppercase",letterSpacing:.5,marginBottom:8}}>Apariencia</div>
+      <div style={{...t.wcard,padding:"4px 0",marginBottom:20}}>
+        {[{label:"Tema claro",desc:"Fondo blanco · estilo iOS",icon:"☀️",val:"light"},{label:"Tema oscuro",desc:"Fondo negro · ahorra batería",icon:"🌙",val:"dark"}].map((th,i,arr)=>(
+          <div key={th.val} style={{...t.lrow,borderBottom:i<arr.length-1?`1px solid ${dark?"rgba(255,255,255,.05)":"rgba(0,0,0,.05)"}`:undefined,cursor:"pointer"}} onClick={()=>onTheme(th.val)}>
+            <div style={{width:36,height:36,borderRadius:11,background:th.val==="dark"?"linear-gradient(135deg,#1C1C1E,#2C2C2E)":"linear-gradient(135deg,#F5F5FA,#E8E8ED)",border:`1px solid ${th.val==="dark"?"rgba(255,255,255,.08)":"rgba(0,0,0,.1)"}`,display:"flex",alignItems:"center",justifyContent:"center"}}><span style={{fontSize:16}}>{th.icon}</span></div>
+            <div style={{...t.col,flex:1}}><span style={{fontWeight:600,fontSize:15,...t.t1}}>{th.label}</span><span style={{fontSize:12,...t.t3}}>{th.desc}</span></div>
+            {(dark?th.val==="dark":th.val==="light")&&<div style={{width:22,height:22,borderRadius:999,background:"#FF6B00",display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n="check" s={11} c="white" w={2.5}/></div>}
+          </div>
+        ))}
+      </div>
+      <div style={{fontSize:13,fontWeight:700,...t.t3,textTransform:"uppercase",letterSpacing:.5,marginBottom:8}}>Inteligencia artificial</div>
+      <div style={{...t.wcard,padding:16,marginBottom:20}}>
+        <div style={{...t.row,marginBottom:14}}>
+          <div style={{width:38,height:38,borderRadius:11,background:dark?"rgba(255,255,255,.08)":"rgba(0,0,0,.07)",display:"flex",alignItems:"center",justifyContent:"center"}}><span style={{fontSize:18,fontWeight:900,...t.t1}}>𝕏</span></div>
+          <div style={{...t.col,flex:1}}><span style={{fontWeight:700,fontSize:15,...t.t1}}>Grok API Key</span><span style={{fontSize:12,color:apiKey?"#34C759":"#FF9500",fontWeight:600}}>{apiKey?"● Conectado":"● Sin configurar · modo demo"}</span></div>
+        </div>
+        <label style={{fontSize:12,fontWeight:600,...t.t2,display:"block",marginBottom:6}}>API Key de xAI</label>
+        <div style={{...t.row,gap:8,marginBottom:10}}>
+          <input style={{...t.inp,flex:1,fontFamily:"monospace",fontSize:13}} type={showKey?"text":"password"} placeholder="xai-xxxxxxxxxxxxxxxxxxxx" value={keyInput} onChange={e=>setKeyInput(e.target.value)}/>
+          <button style={t.ibt} onClick={()=>setShowKey(p=>!p)}><Ic n={showKey?"x":"info"} s={15} c={dark?"rgba(255,255,255,.5)":"rgba(0,0,0,.5)"}/></button>
+        </div>
+        <button style={{...t.btnP,width:"100%",padding:13,background:saved?"linear-gradient(135deg,#4CD964,#1E8C3A)":undefined}} onClick={save}>
+          {saved?<><Ic n="check" s={15} c="white" w={2}/>Guardado</>:<><Ic n="bolt" s={15} c="white" w={2}/>Guardar clave</>}
+        </button>
+        <p style={{fontSize:12,...t.t3,marginTop:10,lineHeight:1.6}}>Obtén tu clave en <span style={{color:"#007AFF",fontWeight:600}}>console.x.ai</span>. Sin clave funciona en modo demo.</p>
+      </div>
+      <div style={{fontSize:13,fontWeight:700,...t.t3,textTransform:"uppercase",letterSpacing:.5,marginBottom:8}}>Notificaciones</div>
+      <div style={{...t.wcard,padding:"4px 0",marginBottom:20}}>
+        {[{l:"Recordatorio de pesaje",s:"07:00 cada día",on:true},{l:"Recordatorio de entreno",s:"Según calendario",on:true},{l:"Check-in digestivo",s:"08:30 mañanas",on:true},{l:"Fotos mensuales",s:"1º de cada mes",on:false}].map((n,i,arr)=>(
+          <div key={n.l} style={{...t.lrow,borderBottom:i<arr.length-1?`1px solid ${dark?"rgba(255,255,255,.05)":"rgba(0,0,0,.05)"}`:undefined}}>
+            <div style={{...t.col,flex:1}}><span style={{fontWeight:600,fontSize:14,...t.t1}}>{n.l}</span><span style={{fontSize:12,...t.t3}}>{n.s}</span></div>
+            <div style={{width:44,height:26,borderRadius:999,background:n.on?"#34C759":"rgba(0,0,0,.12)",position:"relative",cursor:"pointer"}}>
+              <div style={{width:22,height:22,borderRadius:999,background:"white",position:"absolute",top:2,left:n.on?20:2,transition:"left .2s",boxShadow:"0 1px 3px rgba(0,0,0,.2)"}}/>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div style={{fontSize:13,fontWeight:700,...t.t3,textTransform:"uppercase",letterSpacing:.5,marginBottom:8}}>Aplicación</div>
+      <div style={{...t.wcard,padding:"4px 0",marginBottom:14}}>
+        {[{l:"Versión",v:"2.0.0 beta"},{l:"Modelo IA",v:"Grok 2 Vision"},{l:"Datos",v:"Local · cifrado"}].map((r,i,arr)=>(
+          <div key={r.l} style={{...t.lrow,borderBottom:i<arr.length-1?`1px solid ${dark?"rgba(255,255,255,.05)":"rgba(0,0,0,.05)"}`:undefined}}>
+            <span style={{fontWeight:500,fontSize:14,flex:1,...t.t1}}>{r.l}</span><span style={{fontSize:13,...t.t3}}>{r.v}</span>
+          </div>
+        ))}
+      </div>
+      <div style={{height:8}}/>
+    </div>
+  </>;
+}
+
+// ─── ROOT ─────────────────────────────────────────────────────────────────────
+const TABS=[
+  {id:"home",l:"Inicio",i:"home"},
+  {id:"training",l:"Entrena",i:"dumbbell"},
+  {id:"nutrition",l:"Nutrición",i:"leaf"},
+  {id:"gut",l:"Digestión",i:"gut"},
+  {id:"progress",l:"Progreso",i:"chart"},
+  {id:"settings",l:"Ajustes",i:"edit"},
+];
+
+function App(){
+  const[onboarded,setOnboarded]=useState(false);
+  const[profile,setProfile]=useState(null);
+  const[tab,setTab]=useState("home");
+  const[restricted,setRestricted]=useState(["Cebolla","Ajo","Trigo","Lactosa","Legumbres","Sorbitol","Fructosa alta"]);
+  const[theme,setTheme]=useState("light");
+  const[apiKey,setApiKey]=useState("");
+  const dark=theme==="dark";
+  const t=T(dark);
+
+  if(!onboarded)return <Onboarding onDone={d=>{setProfile(d);setOnboarded(true);}} dark={dark}/>;
+
+  return(
+    <div style={t.app}>
+      <div style={t.scroll}>
+        {tab==="home"&&<HomeTab profile={profile} dark={dark}/>}
+        {tab==="training"&&<TrainingTab profile={profile} dark={dark}/>}
+        {tab==="nutrition"&&<NutritionTab profile={profile} dark={dark} restrictedFoods={restricted}/>}
+        {tab==="gut"&&<GutHealthTab dark={dark} onRestrictedChange={setRestricted}/>}
+        {tab==="progress"&&<ProgressTab dark={dark}/>}
+        {tab==="settings"&&<SettingsTab dark={dark} onTheme={setTheme} apiKey={apiKey} onApiKey={setApiKey}/>}
+      </div>
+      <div style={t.tabbar}>
+        {TABS.map(tb=>(
+          <div key={tb.id} style={t.ti} onClick={()=>setTab(tb.id)}>
+            <div style={{width:30,height:30,display:"flex",alignItems:"center",justifyContent:"center"}}>
+              <Ic n={tb.i} s={tb.id==="settings"?18:22} c={tab===tb.id?"#FF6B00":dark?"rgba(255,255,255,.3)":"rgba(0,0,0,.3)"} w={tab===tb.id?2:1.5}/>
+            </div>
+            <span style={{fontSize:10,fontWeight:tab===tb.id?600:500,color:tab===tb.id?"#FF6B00":dark?"rgba(255,255,255,.3)":"rgba(0,0,0,.3)"}}>{tb.l}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const root=ReactDOM.createRoot(document.getElementById("root"));
+root.render(<App/>);
+</script>
+</body>
+</html>
