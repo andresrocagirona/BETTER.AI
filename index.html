@@ -11,83 +11,91 @@
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
   <style>
-    html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #F2F2F7; }
-    #root { height: 100%; }
+    html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#F2F2F7}
+    #root{height:100%}
+    @media(orientation:landscape) and (max-height:500px){
+      #root::before{content:"Gira el móvil";position:fixed;inset:0;background:#FF6B00;color:white;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;z-index:9999;font-family:-apple-system,sans-serif}
+    }
   </style>
 </head>
 <body>
-  <div id="root"></div>
-  <script type="text/babel" data-presets="react">
-const { useState, useRef, useEffect, useCallback } = React;
+<div id="root"></div>
+<script type="text/babel" data-presets="react">
+const{useState,useRef,useEffect,useCallback}=React;
+
+// ─── STORAGE ──────────────────────────────────────────────────────────────────
+const LS={
+  get:(k,def=null)=>{try{const v=localStorage.getItem("bai_"+k);return v?JSON.parse(v):def}catch{return def}},
+  set:(k,v)=>{try{localStorage.setItem("bai_"+k,JSON.stringify(v))}catch{}},
+  del:(k)=>{try{localStorage.removeItem("bai_"+k)}catch{}}
+};
 
 // ─── GROQ API ─────────────────────────────────────────────────────────────────
-let _savedApiKey = "";
-const callAI = async (prompt, system = "") => {
-  if (!_savedApiKey) return "⚠️ Configura tu API key de Groq en Ajustes para activar la IA.";
-  try {
-    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + _savedApiKey },
-      body: JSON.stringify({
-        model: "llama-3.3-70b-versatile",
-        max_tokens: 1500,
-        messages: [
-          ...(system ? [{ role: "system", content: system }] : []),
-          { role: "user", content: prompt }
-        ]
-      })
+let _apiKey=LS.get("apikey","");
+const callAI=async(prompt,system="")=>{
+  if(!_apiKey)return"⚠️ Configura tu API key de Groq en Ajustes para activar la IA.";
+  try{
+    const res=await fetch("https://api.groq.com/openai/v1/chat/completions",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","Authorization":"Bearer "+_apiKey},
+      body:JSON.stringify({model:"llama-3.3-70b-versatile",max_tokens:1500,messages:[...(system?[{role:"system",content:system}]:[]),{role:"user",content:prompt}]})
     });
-    const d = await res.json();
-    if (d.error) return "Error: " + d.error.message;
-    return d.choices?.[0]?.message?.content || "Sin respuesta.";
-  } catch(e) { return "Error de conexión: " + e.message; }
+    const d=await res.json();
+    if(d.error)return"Error: "+d.error.message;
+    return d.choices?.[0]?.message?.content||"Sin respuesta.";
+  }catch(e){return"Error de conexión: "+e.message;}
 };
 
 // ─── ICONS ────────────────────────────────────────────────────────────────────
-const Ic = ({ n, s = 20, c = "currentColor", w = 1.5 }) => {
-  const d = {
-    home: <><path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1H14v-5h-4v5H4a1 1 0 01-1-1V9.5z"/></>,
-    dumbbell: <><path d="M6 5h2v14H6zM16 5h2v14h-2zM2 9h4v6H2zM18 9h4v6h-4zM8 11h8v2H8z"/></>,
-    leaf: <><path d="M12 4c-1.5 0-3 1.2-3 1.2S7.5 3 6 3C3.5 3 2 5 2 7.5c0 4 4.5 8.5 5.5 9.5.4.4.9.5 1.4.5h.1c.5 0 1-.1 1.4-.5 1-1 5.6-5.5 5.6-9.5 0-2-1.5-4-4-3.5z"/><path d="M12 4V2"/></>,
-    camera: <><rect x="2" y="6" width="20" height="15" rx="2.5"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8.5 6l1.5-2h4l1.5 2"/></>,
-    chart: <><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></>,
-    user: <><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></>,
-    fire: <><path d="M12 22c-4.4 0-8-3.6-8-8 0-3 1.5-5.5 4-7-.5 2 .5 4 2 5-.5-3 1-5.5 4-7-.5 3 1 6 3 7.5.5-1.5.5-3 0-4.5C19 10 20 13 20 14c0 4.4-3.6 8-8 8z"/></>,
-    check: <><polyline points="20 6 9 17 4 12"/></>,
-    plus: <><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></>,
-    arrowr: <><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></>,
-    arrowl: <><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></>,
-    bolt: <><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></>,
-    target: <><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></>,
-    clock: <><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></>,
-    trend: <><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></>,
-    scan: <><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="3" y="16" width="5" height="5" rx="1"/><path d="M21 16h-3v3m0-6h3m-6 6v3"/></>,
-    brain: <><path d="M9 3C7 3 5.5 4.5 5.5 6.5c0 .3.1.6.1.9C4.1 8 3 9.4 3 11c0 1.9 1.3 3.5 3 4v1c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2v-1c1.7-.5 3-2.1 3-4 0-1.6-1.1-3-2.6-3.6.1-.3.1-.6.1-.9C18.5 4.5 17 3 15 3H9z"/></>,
-    calendar: <><rect x="3" y="4" width="18" height="18" rx="2.5"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></>,
-    bell: <><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></>,
-    info: <><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></>,
-    chevron: <><polyline points="9 18 15 12 9 6"/></>,
-    send: <><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></>,
-    sparkle: <><path d="M12 3l1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5z"/><path d="M19 3l.75 2.25L22 6l-2.25.75L19 9l-.75-2.25L16 6l2.25-.75z"/></>,
-    x: <><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></>,
-    edit: <><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></>,
-    gut: <><path d="M9 2C6.8 2 5 3.8 5 6c0 1.5.8 2.8 2 3.5V11c0 4 2 7 5 7s5-3 5-7V9.5c1.2-.7 2-2 2-3.5 0-2.2-1.8-4-4-4-1 0-1.9.4-2.6 1C11.7 2.4 10.4 2 9 2z"/></>,
-    flag: <><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></>,
-    layers: <><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></>,
-    ruler: <><path d="M21.3 8.7l-2-2a1 1 0 00-1.4 0l-11.3 11.3a1 1 0 000 1.4l2 2a1 1 0 001.4 0L21.3 10.1a1 1 0 000-1.4z"/><path d="M7.5 16.5l1.5-1.5"/><path d="M11 13l1.5-1.5"/><path d="M14.5 9.5L16 8"/></>,
-    scale: <><path d="M16 16l3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1z"/><path d="M2 16l3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></>,
-    photo: <><rect x="3" y="3" width="18" height="18" rx="2.5"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></>,
-    milestone: <><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></>,
-    nosmoke: <><path d="M2 16h14M2 12h14M17 8c1.5 0 3-1 3-3s-1.5-3-3-3-3 1-3 3"/><path d="M18 12c1.5 0 3 1 3 2.5S19.5 17 18 17"/><line x1="3" y1="3" x2="21" y2="21"/></>,
-    star: <><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></>,
+const Ic=({n,s=20,c="currentColor",w=1.5})=>{
+  const d={
+    home:<><path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1H14v-5h-4v5H4a1 1 0 01-1-1V9.5z"/></>,
+    dumbbell:<><path d="M6 5h2v14H6zM16 5h2v14h-2zM2 9h4v6H2zM18 9h4v6h-4zM8 11h8v2H8z"/></>,
+    leaf:<><path d="M12 4c-1.5 0-3 1.2-3 1.2S7.5 3 6 3C3.5 3 2 5 2 7.5c0 4 4.5 8.5 5.5 9.5.4.4.9.5 1.4.5h.1c.5 0 1-.1 1.4-.5 1-1 5.6-5.5 5.6-9.5 0-2-1.5-4-4-3.5z"/><path d="M12 4V2"/></>,
+    camera:<><rect x="2" y="6" width="20" height="15" rx="2.5"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8.5 6l1.5-2h4l1.5 2"/></>,
+    chart:<><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></>,
+    user:<><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></>,
+    fire:<><path d="M12 22c-4.4 0-8-3.6-8-8 0-3 1.5-5.5 4-7-.5 2 .5 4 2 5-.5-3 1-5.5 4-7-.5 3 1 6 3 7.5.5-1.5.5-3 0-4.5C19 10 20 13 20 14c0 4.4-3.6 8-8 8z"/></>,
+    check:<><polyline points="20 6 9 17 4 12"/></>,
+    plus:<><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></>,
+    arrowr:<><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></>,
+    arrowl:<><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></>,
+    bolt:<><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></>,
+    target:<><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></>,
+    clock:<><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></>,
+    trend:<><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></>,
+    scan:<><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="3" y="16" width="5" height="5" rx="1"/><path d="M21 16h-3v3m0-6h3m-6 6v3"/></>,
+    brain:<><path d="M9 3C7 3 5.5 4.5 5.5 6.5c0 .3.1.6.1.9C4.1 8 3 9.4 3 11c0 1.9 1.3 3.5 3 4v1c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2v-1c1.7-.5 3-2.1 3-4 0-1.6-1.1-3-2.6-3.6.1-.3.1-.6.1-.9C18.5 4.5 17 3 15 3H9z"/></>,
+    calendar:<><rect x="3" y="4" width="18" height="18" rx="2.5"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></>,
+    bell:<><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></>,
+    info:<><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></>,
+    chevron:<><polyline points="9 18 15 12 9 6"/></>,
+    send:<><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></>,
+    sparkle:<><path d="M12 3l1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5z"/><path d="M19 3l.75 2.25L22 6l-2.25.75L19 9l-.75-2.25L16 6l2.25-.75z"/></>,
+    x:<><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></>,
+    edit:<><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></>,
+    gut:<><path d="M9 2C6.8 2 5 3.8 5 6c0 1.5.8 2.8 2 3.5V11c0 4 2 7 5 7s5-3 5-7V9.5c1.2-.7 2-2 2-3.5 0-2.2-1.8-4-4-4-1 0-1.9.4-2.6 1C11.7 2.4 10.4 2 9 2z"/></>,
+    flag:<><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></>,
+    scale:<><path d="M16 16l3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1z"/><path d="M2 16l3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></>,
+    photo:<><rect x="3" y="3" width="18" height="18" rx="2.5"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></>,
+    milestone:<><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></>,
+    nosmoke:<><path d="M2 16h14M2 12h14M17 8c1.5 0 3-1 3-3s-1.5-3-3-3-3 1-3 3"/><path d="M18 12c1.5 0 3 1 3 2.5S19.5 17 18 17"/><line x1="3" y1="3" x2="21" y2="21"/></>,
+    star:<><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></>,
+    drop:<><path d="M12 2C6 9 4 13 4 16a8 8 0 0016 0c0-3-2-7-8-14z"/></>,
+    pause:<><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></>,
+    play:<><polygon points="5 3 19 12 5 21 5 3"/></>,
+    wind:<><path d="M17.7 7.7a2.5 2.5 0 111.8 4.3H2"/><path d="M9.6 4.6A2 2 0 1111 8H2"/><path d="M12.6 19.4A2 2 0 1014 16H2"/></>,
+    refresh:<><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></>,
+    trash:<><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></>,
+    heart:<><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/></>,
   };
-  return <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round">{d[n]||<circle cx="12" cy="12" r="10"/>}</svg>;
+  return<svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round">{d[n]||<circle cx="12" cy="12" r="10"/>}</svg>;
 };
 
 // ─── RING ─────────────────────────────────────────────────────────────────────
-const Ring = ({ value, max, size=72, stroke=6, color="#FF6B00", bg, children }) => {
-  const r=(size-stroke)/2, circ=2*Math.PI*r, pct=Math.min(Math.max(value/max,0),1);
-  return <div style={{width:size,height:size,position:"relative",display:"inline-flex",alignItems:"center",justifyContent:"center"}}>
+const Ring=({value,max,size=72,stroke=6,color="#FF6B00",bg,children})=>{
+  const r=(size-stroke)/2,circ=2*Math.PI*r,pct=Math.min(Math.max(value/max,0),1);
+  return<div style={{width:size,height:size,position:"relative",display:"inline-flex",alignItems:"center",justifyContent:"center"}}>
     <svg width={size} height={size} style={{transform:"rotate(-90deg)",position:"absolute"}}>
       <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={bg||"rgba(0,0,0,0.06)"} strokeWidth={stroke}/>
       <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeDasharray={circ} strokeDashoffset={circ*(1-pct)} strokeLinecap="round" style={{transition:"stroke-dashoffset 1.1s cubic-bezier(.4,0,.2,1)"}}/>
@@ -96,180 +104,197 @@ const Ring = ({ value, max, size=72, stroke=6, color="#FF6B00", bg, children }) 
   </div>;
 };
 
+// ─── LOGO SVG ─────────────────────────────────────────────────────────────────
+const Logo=({size=32})=>(
+  <svg width={size} height={size} viewBox="0 0 40 40">
+    <defs>
+      <linearGradient id="lg" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stopColor="#FF8C3A"/>
+        <stop offset="100%" stopColor="#D45000"/>
+      </linearGradient>
+    </defs>
+    <rect width="40" height="40" rx="11" fill="url(#lg)"/>
+    <text x="13" y="29" fontSize="26" fontWeight="900" fontFamily="-apple-system,BlinkMacSystemFont,sans-serif" fill="white">B</text>
+    <circle cx="31" cy="9" r="6" fill="white" opacity="0.95"/>
+    <text x="31" y="12.5" textAnchor="middle" fontSize="6.5" fontWeight="800" fontFamily="-apple-system,sans-serif" fill="#D45000">AI</text>
+  </svg>
+);
+
 // ─── CSS ──────────────────────────────────────────────────────────────────────
-const CSS = `
+const CSS=`
   @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
   *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
   :root{
     --accent:#FF6B00;--a2:#FF8C3A;--a3:#E55A00;
-    --blue:#007AFF;--green:#34C759;--mint:#00C7BE;--purple:#AF52DE;--pink:#FF2D55;--yellow:#FF9500;--ind:#5856D6;
+    --blue:#007AFF;--green:#34C759;--mint:#00C7BE;--purple:#AF52DE;--pink:#FF2D55;--yellow:#FF9500;
     --t1:rgba(0,0,0,0.88);--t2:rgba(0,0,0,0.50);--t3:rgba(0,0,0,0.30);--t4:rgba(0,0,0,0.14);
-    --border:rgba(0,0,0,0.07);--font:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;
+    --bg:white;--bg2:#F2F2F7;--font:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;
   }
   body{background:#F2F2F7;font-family:var(--font);color:var(--t1);overflow:hidden}
-  .app{width:100%;max-width:430px;height:100dvh;margin:0 auto;display:flex;flex-direction:column;background:linear-gradient(180deg,#F5F5FA 0%,#EEEEEF 100%);position:relative;overflow:hidden}
+  .app{width:100%;max-width:430px;height:100dvh;margin:0 auto;display:flex;flex-direction:column;background:linear-gradient(180deg,#F5F5FA,#EEEEEF);position:relative;overflow:hidden}
   .scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding-bottom:100px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
   .scroll::-webkit-scrollbar{display:none}
   .wcard{background:white;border-radius:22px;overflow:hidden;margin-bottom:11px;box-shadow:0 1px 3px rgba(0,0,0,.05),0 4px 14px rgba(0,0,0,.04)}
-  .card-accent{background:linear-gradient(140deg,#FF8C3A 0%,#FF6B00 50%,#D45000 100%);border-radius:22px;position:relative;overflow:hidden;padding:18px;box-shadow:0 8px 28px rgba(255,107,0,.28),inset 0 1px 0 rgba(255,255,255,.28)}
-  .card-accent::after{content:'';position:absolute;top:-40%;right:-15%;width:180px;height:180px;background:radial-gradient(circle,rgba(255,255,255,.2) 0%,transparent 70%);border-radius:50%;pointer-events:none}
-  .card-blue{background:linear-gradient(140deg,#3A9EFF 0%,#007AFF 50%,#0051C4 100%);border-radius:22px;position:relative;overflow:hidden;padding:18px;box-shadow:0 8px 28px rgba(0,122,255,.28),inset 0 1px 0 rgba(255,255,255,.28)}
-  .card-purple{background:linear-gradient(140deg,#C879F5 0%,#AF52DE 50%,#7B2FBE 100%);border-radius:22px;position:relative;overflow:hidden;padding:18px;box-shadow:0 8px 28px rgba(175,82,222,.28),inset 0 1px 0 rgba(255,255,255,.28)}
-  .card-green{background:linear-gradient(140deg,#4CD964 0%,#34C759 50%,#1E8C3A 100%);border-radius:22px;position:relative;overflow:hidden;padding:18px;box-shadow:0 8px 28px rgba(52,199,89,.25),inset 0 1px 0 rgba(255,255,255,.28)}
-  .tabbar{position:absolute;bottom:0;left:0;right:0;height:82px;background:rgba(249,249,251,.9);border-top:1px solid rgba(0,0,0,.09);backdrop-filter:blur(40px) saturate(180%);-webkit-backdrop-filter:blur(40px) saturate(180%);display:flex;align-items:flex-start;padding-top:8px;z-index:100;padding-bottom:env(safe-area-inset-bottom)}
-  .ti{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;padding-top:2px;transition:opacity .15s;overflow:hidden}
+  .card-accent{background:linear-gradient(140deg,#FF8C3A,#FF6B00,#D45000);border-radius:22px;position:relative;overflow:hidden;padding:18px;box-shadow:0 8px 28px rgba(255,107,0,.28),inset 0 1px 0 rgba(255,255,255,.28);margin-bottom:14px}
+  .card-blue{background:linear-gradient(140deg,#3A9EFF,#007AFF,#0051C4);border-radius:22px;position:relative;overflow:hidden;padding:18px;box-shadow:0 8px 28px rgba(0,122,255,.28),inset 0 1px 0 rgba(255,255,255,.28);margin-bottom:14px}
+  .card-green{background:linear-gradient(140deg,#4CD964,#34C759,#1E8C3A);border-radius:22px;position:relative;overflow:hidden;padding:18px;box-shadow:0 8px 28px rgba(52,199,89,.25),inset 0 1px 0 rgba(255,255,255,.28);margin-bottom:14px}
+  .card-purple{background:linear-gradient(140deg,#C879F5,#AF52DE,#7B2FBE);border-radius:22px;position:relative;overflow:hidden;padding:18px;box-shadow:0 8px 28px rgba(175,82,222,.28),inset 0 1px 0 rgba(255,255,255,.28);margin-bottom:14px}
+  .tabbar{position:absolute;bottom:0;left:0;right:0;height:82px;background:rgba(249,249,251,.92);border-top:1px solid rgba(0,0,0,.09);backdrop-filter:blur(40px) saturate(180%);-webkit-backdrop-filter:blur(40px) saturate(180%);display:flex;align-items:flex-start;padding-top:8px;z-index:100}
+  .ti{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;padding-top:2px;overflow:hidden;transition:opacity .15s}
   .ti:active{opacity:.6}
-  .tico{width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:7px;transition:all .2s cubic-bezier(.34,1.56,.64,1);flex-shrink:0}
-  .ti.act .tico{transform:scale(1.08)}
-  .tlbl{font-size:9px;font-weight:500;color:var(--t3);letter-spacing:-.1px;transition:color .15s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;text-align:center}
+  .tico{width:26px;height:26px;display:flex;align-items:center;justify-content:center;transition:transform .2s cubic-bezier(.34,1.56,.64,1)}
+  .ti.act .tico{transform:scale(1.15)}
+  .tlbl{font-size:9px;font-weight:500;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;text-align:center;transition:color .15s}
   .ti.act .tlbl{color:var(--accent);font-weight:700}
   .btn{display:flex;align-items:center;justify-content:center;gap:7px;border-radius:999px;border:none;cursor:pointer;font-family:var(--font);font-weight:600;transition:all .18s;-webkit-appearance:none}
   .btn:active{transform:scale(.97);opacity:.88}
   .btnp{background:linear-gradient(135deg,var(--a2),var(--a3));color:white;padding:15px 26px;font-size:15px;box-shadow:0 4px 18px rgba(255,107,0,.3)}
   .btng{background:rgba(0,0,0,.055);border:1px solid rgba(0,0,0,.07);color:var(--t1);padding:13px 20px;font-size:14px}
   .btnw{background:rgba(255,255,255,.24);border:1px solid rgba(255,255,255,.35);color:white;padding:13px 20px;font-size:14px;font-weight:700}
-  .ibt{width:36px;height:36px;border-radius:10px;background:rgba(0,0,0,.055);border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .15s}
-  .ibt:active{transform:scale(.92);background:rgba(0,0,0,.1)}
+  .ibt{width:36px;height:36px;border-radius:10px;background:rgba(0,0,0,.055);border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .15s;flex-shrink:0}
+  .ibt:active{transform:scale(.92)}
   .inp{width:100%;background:rgba(255,255,255,.8);border:1.5px solid rgba(0,0,0,.09);border-radius:14px;padding:13px 15px;color:var(--t1);font-family:var(--font);font-size:16px;outline:none;transition:all .18s;-webkit-appearance:none}
   .inp:focus{border-color:var(--accent);box-shadow:0 0 0 4px rgba(255,107,0,.1);background:white}
   .inp::placeholder{color:var(--t3)}
-  .lbl{font-size:12px;font-weight:600;color:var(--t2);letter-spacing:-.1px;margin-bottom:6px;display:block}
-  .pill{padding:11px 15px;border-radius:14px;border:1.5px solid rgba(0,0,0,.08);background:rgba(255,255,255,.7);cursor:pointer;transition:all .17s;font-size:14px;font-weight:500;color:var(--t2);text-align:center}
-  .pill:active{transform:scale(.97)}
+  .lbl{font-size:12px;font-weight:600;color:var(--t2);margin-bottom:6px;display:block}
+  .pill{padding:11px 15px;border-radius:14px;border:1.5px solid rgba(0,0,0,.08);background:rgba(255,255,255,.7);cursor:pointer;transition:all .17s;font-size:14px;font-weight:500;color:var(--t2);text-align:center;user-select:none}
   .pill.sel{background:rgba(255,107,0,.1);border-color:rgba(255,107,0,.35);color:var(--accent);font-weight:700}
-  .pill.selb{background:rgba(0,122,255,.08);border-color:rgba(0,122,255,.3);color:var(--blue);font-weight:700}
-  .pill.selp{background:rgba(175,82,222,.08);border-color:rgba(175,82,222,.3);color:var(--purple);font-weight:700}
   .ph{padding:52px 20px 12px;display:flex;align-items:center;justify-content:space-between}
   .pc{padding:0 16px}
   .sh{display:flex;align-items:center;justify-content:space-between;margin-bottom:11px}
   .row{display:flex;align-items:center;gap:10px}
   .col{display:flex;flex-direction:column;gap:3px}
-  .div{height:1px;background:rgba(0,0,0,.06);margin:13px 0}
-  .seg{background:rgba(0,0,0,.07);border-radius:10px;padding:2px;display:flex;gap:2px}
+  .seg{background:rgba(0,0,0,.07);border-radius:10px;padding:2px;display:flex;gap:2px;margin-bottom:14px}
   .segi{flex:1;padding:7px 4px;border-radius:8px;font-size:12px;font-weight:500;text-align:center;cursor:pointer;transition:all .2s;color:var(--t2)}
   .segi.act{background:white;color:var(--t1);font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.12)}
   .lrow{display:flex;align-items:center;gap:12px;padding:13px 16px;border-bottom:1px solid rgba(0,0,0,.05)}
   .lrow:last-child{border-bottom:none}
   .pbar{height:5px;border-radius:999px;background:rgba(0,0,0,.07);overflow:hidden}
   .pfill{height:100%;border-radius:999px;transition:width .9s cubic-bezier(.4,0,.2,1)}
-  .sx{display:flex;gap:10px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none;scroll-snap-type:x mandatory}
-  .sx>*{scroll-snap-align:start;flex-shrink:0}
-  .sx::-webkit-scrollbar{display:none}
-  .tl{display:flex;gap:12px;padding-bottom:16px;position:relative}
-  .tl::before{content:'';position:absolute;left:17px;top:38px;bottom:0;width:1.5px;background:linear-gradient(to bottom,rgba(0,0,0,.1),transparent)}
-  .tl:last-child::before{display:none}
-  .tldot{width:36px;height:36px;border-radius:11px;flex-shrink:0;display:flex;align-items:center;justify-content:center}
-  .sdot{width:5px;height:5px;border-radius:999px;background:rgba(0,0,0,.18);transition:all .28s}
-  .sdot.act{width:20px;background:var(--accent)}
-  .gtext{background:linear-gradient(135deg,var(--a2),var(--a3));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
-  .badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.2px}
+  .badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700}
   .ba{background:rgba(255,107,0,.1);color:var(--accent)}
   .bb{background:rgba(0,122,255,.1);color:var(--blue)}
   .bg{background:rgba(52,199,89,.12);color:var(--green)}
-  .bm{background:rgba(0,199,190,.12);color:var(--mint)}
   .bp{background:rgba(175,82,222,.12);color:var(--purple)}
   .by{background:rgba(255,149,0,.12);color:var(--yellow)}
   .bpk{background:rgba(255,45,85,.1);color:var(--pink)}
   .tag{display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:999px;font-size:12px;font-weight:600}
   .tag-ok{background:rgba(52,199,89,.1);color:var(--green);border:1px solid rgba(52,199,89,.2)}
   .tag-no{background:rgba(255,45,85,.08);color:var(--pink);border:1px solid rgba(255,45,85,.2)}
-  .tag-mod{background:rgba(255,149,0,.1);color:var(--yellow);border:1px solid rgba(255,149,0,.2)}
   .chat-ai{background:white;border:1px solid rgba(0,0,0,.07);border-radius:18px 18px 18px 4px;padding:12px 14px;max-width:86%;box-shadow:0 1px 4px rgba(0,0,0,.06)}
   .chat-user{background:linear-gradient(135deg,#FF8C3A,#D45000);border-radius:18px 18px 4px 18px;padding:12px 14px;max-width:86%;box-shadow:0 2px 8px rgba(255,107,0,.2)}
-  .chat-bar{position:sticky;bottom:0;background:rgba(249,249,251,.95);border-top:1px solid rgba(0,0,0,.07);padding:10px 16px 20px;backdrop-filter:blur(20px)}
+  .chat-bar{background:rgba(249,249,251,.95);border-top:1px solid rgba(0,0,0,.07);padding:10px 16px 20px;backdrop-filter:blur(20px)}
   .tdot{width:7px;height:7px;border-radius:50%;background:var(--t3);display:inline-block}
   @keyframes tb{0%,80%,100%{transform:translateY(0)}40%{transform:translateY(-5px)}}
   .tdot:nth-child(1){animation:tb 1.2s .0s infinite}
   .tdot:nth-child(2){animation:tb 1.2s .2s infinite}
   .tdot:nth-child(3){animation:tb 1.2s .4s infinite}
   @keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
-  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,107,0,.35)}70%{box-shadow:0 0 0 12px rgba(255,107,0,0)}100%{box-shadow:0 0 0 0 rgba(255,107,0,0)}}
+  @keyframes scaleIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
+  @keyframes breatheIn{0%{transform:scale(1);opacity:.7}50%{transform:scale(1.18);opacity:1}100%{transform:scale(1);opacity:.7}}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,107,0,.35)}70%{box-shadow:0 0 0 14px rgba(255,107,0,0)}100%{box-shadow:0 0 0 0 rgba(255,107,0,0)}}
+  @keyframes splash{0%{opacity:1}80%{opacity:1}100%{opacity:0}}
   .ain{animation:fadeUp .3s cubic-bezier(.34,1.2,.64,1) both}
+  .ain2{animation:scaleIn .35s cubic-bezier(.34,1.2,.64,1) both}
   .msg-in{animation:fadeUp .25s cubic-bezier(.34,1.2,.64,1) both}
   .upload-zone{border:2px dashed rgba(0,0,0,.15);border-radius:18px;background:rgba(255,255,255,.6);padding:28px 20px;display:flex;flex-direction:column;align-items:center;gap:10px;cursor:pointer;transition:all .2s}
-  .upload-zone:active{background:rgba(0,0,0,.03);transform:scale(.99)}
-  .cal-day{width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;cursor:pointer;transition:all .18s;color:var(--t2)}
-  .cal-day.today{background:var(--accent);color:white;font-weight:800;box-shadow:0 2px 8px rgba(255,107,0,.35)}
-  .cal-day.has-event{position:relative}
-  .cal-day.has-event::after{content:'';position:absolute;bottom:4px;width:4px;height:4px;border-radius:50%;background:var(--blue)}
-  .cal-day.has-measurement::after{background:var(--green)}
-  .milestone-block{border-radius:18px;padding:16px;margin-bottom:10px;border-left:3px solid var(--accent);background:white;box-shadow:0 1px 3px rgba(0,0,0,.05)}
-  .milestone-block.done{border-left-color:var(--green);opacity:.7}
+  .milestone-block{border-radius:18px;padding:16px;margin-bottom:10px;border-left:3px solid rgba(0,0,0,.08);background:white;box-shadow:0 1px 3px rgba(0,0,0,.05)}
   .milestone-block.current{border-left-color:var(--accent);box-shadow:0 2px 12px rgba(255,107,0,.12)}
+  .milestone-block.done{border-left-color:var(--green);opacity:.65}
+  .sdot{width:5px;height:5px;border-radius:999px;background:rgba(0,0,0,.18);transition:all .28s}
+  .sdot.act{width:20px;background:var(--accent)}
   input[type=range]{-webkit-appearance:none;width:100%;height:5px;border-radius:999px;background:rgba(0,0,0,.1);outline:none}
-  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--accent);cursor:pointer;box-shadow:0 1px 4px rgba(255,107,0,.4)}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--accent);cursor:pointer;box-shadow:0 1px 4px rgba(255,107,0,.4)}
+  .splash{position:fixed;inset:0;background:linear-gradient(160deg,#FF8C3A,#D45000);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;animation:splash 2s ease forwards}
+  .gtext{background:linear-gradient(135deg,var(--a2),var(--a3));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
 `;
 
-// ─── SHARED STATE CONTEXT ─────────────────────────────────────────────────────
-// Global restricted foods shared between GutHealth and Nutrition
-let _globalRestricted = ["Cebolla","Ajo","Trigo","Lactosa","Legumbres","Sorbitol","Fructosa alta"];
-let _setGlobalRestricted = null;
+const DARK_CSS=`
+  :root{--t1:rgba(255,255,255,.92);--t2:rgba(255,255,255,.55);--t3:rgba(255,255,255,.30);--t4:rgba(255,255,255,.14);--bg:#2C2C2E;--bg2:#1C1C1E}
+  body{background:#1C1C1E}
+  .app{background:linear-gradient(180deg,#1C1C1E,#161618)}
+  .wcard{background:#2C2C2E;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+  .tabbar{background:rgba(28,28,30,.95);border-top-color:rgba(255,255,255,.08)}
+  .inp{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.12);color:rgba(255,255,255,.92)}
+  .inp::placeholder{color:rgba(255,255,255,.28)}
+  .inp:focus{background:rgba(255,255,255,.12)}
+  .pill{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.1);color:rgba(255,255,255,.55)}
+  .ibt{background:rgba(255,255,255,.08)}
+  .btng{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.12);color:rgba(255,255,255,.88)}
+  .seg{background:rgba(255,255,255,.08)}
+  .segi.act{background:rgba(255,255,255,.14);color:rgba(255,255,255,.92)}
+  .lrow{border-color:rgba(255,255,255,.06)}
+  .chat-ai{background:#2C2C2E;border-color:rgba(255,255,255,.08)}
+  .upload-zone{border-color:rgba(255,255,255,.14);background:rgba(255,255,255,.05)}
+  .milestone-block{background:#2C2C2E}
+  .tdot{background:rgba(255,255,255,.35)}
+  .pbar{background:rgba(255,255,255,.1)}
+`;
+
+// ─── SPLASH SCREEN ────────────────────────────────────────────────────────────
+function Splash({onDone}){
+  useEffect(()=>{const t=setTimeout(onDone,1800);return()=>clearTimeout(t);},[]);
+  return(
+    <div className="splash">
+      <Logo size={80}/>
+      <div style={{marginTop:20,fontSize:32,fontWeight:900,color:"white",letterSpacing:-1}}>Better<span style={{opacity:.75}}>.AI</span></div>
+      <div style={{marginTop:8,fontSize:15,color:"rgba(255,255,255,.7)",fontWeight:500}}>Tu coach de transformación</div>
+    </div>
+  );
+}
 
 // ─── ONBOARDING ───────────────────────────────────────────────────────────────
-const EQUIP_PRESETS = [
-  { id:"gym_full", label:"Gimnasio completo", desc:"Barras, máquinas, cables, poleas", icon:"dumbbell" },
-  { id:"gym_basic", label:"Gimnasio básico", desc:"Mancuernas, barras y pesas libres", icon:"dumbbell" },
-  { id:"calistenia", label:"Calistenia / Outdoor", desc:"Barras, paralelas, peso corporal", icon:"bolt" },
-  { id:"home_eq", label:"Casa equipada", desc:"Mancuernas, bandas, quizás rack", icon:"home" },
-  { id:"home_body", label:"Casa sin equipo", desc:"Solo peso corporal", icon:"user" },
-  { id:"custom", label:"Equipamiento propio", desc:"Especifica exactamente lo que tienes", icon:"edit" },
+const EQUIP_PRESETS=[
+  {id:"gym_full",label:"Gimnasio completo",desc:"Barras, máquinas, cables, poleas",icon:"dumbbell"},
+  {id:"gym_basic",label:"Gimnasio básico",desc:"Mancuernas, barras y pesas libres",icon:"dumbbell"},
+  {id:"calistenia",label:"Calistenia / Outdoor",desc:"Barras, paralelas, peso corporal",icon:"bolt"},
+  {id:"home_eq",label:"Casa equipada",desc:"Mancuernas, bandas, quizás rack",icon:"home"},
+  {id:"home_body",label:"Casa sin equipo",desc:"Solo peso corporal",icon:"user"},
+  {id:"custom",label:"Equipamiento propio",desc:"Especifica exactamente lo que tienes",icon:"edit"},
 ];
 
-function Onboarding({ onDone }) {
-  const [step, setStep] = useState(0);
-  const [d, setD] = useState({ goal:"", weight:"", targetWeight:"", height:"", age:"", sex:"", equipment:"", customEquip:"", days:"", experience:"", diet:"", allergies:[], health:[], weighFreq:"weekly", deadline:"", currentPhotoNote:"", targetPhotoNote:"" });
-  const set = (k,v) => setD(p=>({...p,[k]:v}));
-  const tog = (k,v) => setD(p=>({...p,[k]:p[k].includes(v)?p[k].filter(x=>x!==v):[...p[k],v]}));
-
-  const steps = [
-    { title:"¿Cuál es tu objetivo?", sub:"Define la dirección de tu transformación", icon:"target" },
-    { title:"Datos corporales", sub:"Tu punto de partida y meta", icon:"user" },
-    { title:"Fecha límite", sub:"Un plazo crea urgencia real", icon:"flag" },
-    { title:"¿Dónde entrenas?", sub:"La rutina se diseña para tu equipamiento exacto", icon:"dumbbell" },
-    { title:"Nivel y frecuencia", sub:"Para dimensionar correctamente la carga", icon:"bolt" },
-    { title:"Alimentación", sub:"Preferencias y restricciones dietéticas", icon:"leaf" },
-    { title:"Salud y condiciones", sub:"Para adaptar entrenamiento y dieta", icon:"info" },
-    { title:"Frecuencia de medición", sub:"Seguimiento del progreso", icon:"scale" },
+function Onboarding({onDone}){
+  const[step,setStep]=useState(0);
+  const[d,setD]=useState({goal:"",weight:"",targetWeight:"",height:"",age:"",sex:"",equipment:"",customEquip:"",days:"",experience:"",diet:"",allergies:[],health:[],weighFreq:"weekly",deadline:""});
+  const set=(k,v)=>setD(p=>({...p,[k]:v}));
+  const tog=(k,v)=>setD(p=>({...p,[k]:p[k].includes(v)?p[k].filter(x=>x!==v):[...p[k],v]}));
+  const steps=[
+    {title:"¿Cuál es tu objetivo?",sub:"Define la dirección de tu transformación",icon:"target"},
+    {title:"Datos corporales",sub:"Tu punto de partida y meta",icon:"user"},
+    {title:"Fecha límite",sub:"Un plazo crea urgencia real",icon:"flag"},
+    {title:"¿Dónde entrenas?",sub:"La rutina se diseña para tu equipamiento exacto",icon:"dumbbell"},
+    {title:"Nivel y frecuencia",sub:"Para dimensionar correctamente la carga",icon:"bolt"},
+    {title:"Alimentación",sub:"Preferencias y restricciones dietéticas",icon:"leaf"},
+    {title:"Salud y condiciones",sub:"Para adaptar entrenamiento y dieta",icon:"info"},
+    {title:"Frecuencia de medición",sub:"Seguimiento del progreso",icon:"scale"},
   ];
-  const m = steps[step];
-  const canNext = () => {
-    if(step===0) return d.goal;
-    if(step===1) return d.weight&&d.height&&d.age&&d.sex;
-    if(step===3) return d.equipment;
-    if(step===4) return d.days&&d.experience;
-    return true;
-  };
-  const next = () => step < steps.length-1 ? setStep(s=>s+1) : onDone(d);
-
-  return (
+  const m=steps[step];
+  const canNext=()=>{if(step===0)return d.goal;if(step===1)return d.weight&&d.height&&d.age&&d.sex;if(step===3)return d.equipment;if(step===4)return d.days&&d.experience;return true;};
+  const next=()=>step<steps.length-1?setStep(s=>s+1):onDone(d);
+  return(
     <div className="app" style={{background:"linear-gradient(180deg,#F5F5FA,#EEEEEF)"}}>
       <div style={{flex:1,overflowY:"auto",padding:"56px 22px 0",scrollbarWidth:"none"}}>
-        <div className="row" style={{marginBottom:32}}>
-          <div style={{width:32,height:32,borderRadius:9,background:"linear-gradient(135deg,#FF8C3A,#D45000)",display:"flex",alignItems:"center",justifyContent:"center",boxShadow:"0 3px 10px rgba(255,107,0,.3)"}}>
-            <Ic n="bolt" s={15} c="white" w={2}/>
-          </div>
+        <div className="row" style={{marginBottom:28}}>
+          <Logo size={32}/>
           <span style={{fontSize:17,fontWeight:800,letterSpacing:-.4}}>Better<span className="gtext">.AI</span></span>
         </div>
-        <div className="row" style={{gap:5,marginBottom:28}}>
-          {steps.map((_,i)=><div key={i} className={`sdot${i===step?" act":""}`} style={i<step?{background:"rgba(255,107,0,.4)"}:{}}/>)}
+        <div style={{display:"flex",gap:5,marginBottom:28}}>
+          {steps.map((_,i)=><div key={i} style={{height:5,borderRadius:999,background:i===step?"var(--accent)":"rgba(0,0,0,.1)",transition:"all .3s",flex:i===step?2:1}}/>)}
         </div>
-
         <div className="ain" key={step}>
           <div style={{width:50,height:50,borderRadius:15,background:"rgba(255,107,0,.1)",border:"1.5px solid rgba(255,107,0,.2)",display:"flex",alignItems:"center",justifyContent:"center",marginBottom:16}}>
             <Ic n={m.icon} s={22} c="var(--accent)" w={1.6}/>
           </div>
           <div style={{fontSize:26,fontWeight:900,letterSpacing:-.6,marginBottom:4}}>{m.title}</div>
           <div style={{fontSize:14,color:"var(--t2)",marginBottom:22}}>{m.sub}</div>
-
-          {step===0 && <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:9}}>
-            {[{v:"lose",l:"Perder grasa",i:"fire"},{v:"gain",l:"Ganar músculo",i:"dumbbell"},{v:"recomp",l:"Recomposición",i:"trend"},{v:"health",l:"Mejorar salud",i:"info"},{v:"athletic",l:"Rendimiento",i:"bolt"},{v:"maintain",l:"Mantener peso",i:"check"}].map(o=>(
-              <div key={o.v} className={`pill${d.goal===o.v?" sel":""}`} style={{display:"flex",alignItems:"center",gap:8,justifyContent:"flex-start"}} onClick={()=>set("goal",o.v)}>
-                <Ic n={o.i} s={14} c={d.goal===o.v?"var(--accent)":"var(--t3)"} w={1.8}/><span>{o.l}</span>
+          {step===0&&<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:9}}>
+            {[{v:"lose",l:"Perder grasa",i:"fire"},{v:"gain",l:"Ganar músculo",i:"dumbbell"},{v:"recomp",l:"Recomposición",i:"trend"},{v:"health",l:"Mejorar salud",i:"heart"},{v:"athletic",l:"Rendimiento",i:"bolt"},{v:"maintain",l:"Mantener",i:"check"}].map(o=>(
+              <div key={o.v} className={`pill${d.goal===o.v?" sel":""}`} style={{display:"flex",alignItems:"center",gap:8,justifyContent:"flex-start",padding:"12px 14px"}} onClick={()=>set("goal",o.v)}>
+                <Ic n={o.i} s={14} c={d.goal===o.v?"var(--accent)":"var(--t3)"} w={1.8}/>{o.l}
               </div>
             ))}
           </div>}
-
-          {step===1 && <div style={{display:"flex",flexDirection:"column",gap:13}}>
+          {step===1&&<div style={{display:"flex",flexDirection:"column",gap:13}}>
             <div className="row" style={{gap:11}}>
               <div style={{flex:1}}><label className="lbl">Peso actual (kg)</label><input className="inp" type="number" placeholder="75" value={d.weight} onChange={e=>set("weight",e.target.value)}/></div>
               <div style={{flex:1}}><label className="lbl">Peso objetivo (kg)</label><input className="inp" type="number" placeholder="68" value={d.targetWeight} onChange={e=>set("targetWeight",e.target.value)}/></div>
@@ -278,217 +303,128 @@ function Onboarding({ onDone }) {
               <div style={{flex:1}}><label className="lbl">Altura (cm)</label><input className="inp" type="number" placeholder="175" value={d.height} onChange={e=>set("height",e.target.value)}/></div>
               <div style={{flex:1}}><label className="lbl">Edad</label><input className="inp" type="number" placeholder="28" value={d.age} onChange={e=>set("age",e.target.value)}/></div>
             </div>
-            <div><label className="lbl">Sexo biológico</label>
-              <div className="row" style={{gap:9}}>
-                {["Hombre","Mujer"].map(s=><div key={s} className={`pill${d.sex===s?" sel":""}`} style={{flex:1}} onClick={()=>set("sex",s)}>{s}</div>)}
-              </div>
+            <div className="row" style={{gap:9}}>
+              {["Hombre","Mujer"].map(s=><div key={s} className={`pill${d.sex===s?" sel":""}`} style={{flex:1}} onClick={()=>set("sex",s)}>{s}</div>)}
             </div>
           </div>}
-
-          {step===2 && <div style={{display:"flex",flexDirection:"column",gap:13}}>
-            <div><label className="lbl">Fecha límite (opcional)</label>
-              <input className="inp" type="date" value={d.deadline} onChange={e=>set("deadline",e.target.value)}/>
-              <p style={{fontSize:12,color:"var(--t3)",marginTop:6}}>El plan se estructurará en bloques temporales hacia esta fecha.</p>
-            </div>
-            <div style={{padding:"14px 16px",borderRadius:16,background:"rgba(255,107,0,.06)",border:"1px solid rgba(255,107,0,.15)"}}>
-              <p style={{fontSize:13,color:"var(--t2)",lineHeight:1.55}}>
-                Sin fecha límite la IA estructurará bloques de 4–8 semanas con hitos de progreso intermedios.
-              </p>
-            </div>
+          {step===2&&<div style={{display:"flex",flexDirection:"column",gap:13}}>
+            <div><label className="lbl">Fecha límite (opcional)</label><input className="inp" type="date" value={d.deadline} onChange={e=>set("deadline",e.target.value)}/></div>
+            <div style={{padding:"14px 16px",borderRadius:16,background:"rgba(255,107,0,.06)",border:"1px solid rgba(255,107,0,.15)"}}><p style={{fontSize:13,color:"var(--t2)",lineHeight:1.55}}>Sin fecha límite la IA estructurará bloques de 4–8 semanas automáticamente.</p></div>
           </div>}
-
-          {step===3 && <div style={{display:"flex",flexDirection:"column",gap:9}}>
+          {step===3&&<div style={{display:"flex",flexDirection:"column",gap:9}}>
             {EQUIP_PRESETS.map(o=>(
-              <div key={o.id} className="lrow" style={{borderRadius:16,border:`1.5px solid ${d.equipment===o.id?"rgba(255,107,0,.4)":"rgba(0,0,0,.08)"}`,background:d.equipment===o.id?"rgba(255,107,0,.06)":"white",padding:"13px 16px",marginBottom:0,cursor:"pointer",transition:"all .18s"}} onClick={()=>set("equipment",o.id)}>
-                <div style={{width:36,height:36,borderRadius:10,background:d.equipment===o.id?"rgba(255,107,0,.12)":"rgba(0,0,0,.05)",display:"flex",alignItems:"center",justifyContent:"center"}}>
-                  <Ic n={o.icon} s={17} c={d.equipment===o.id?"var(--accent)":"var(--t3)"}/>
-                </div>
-                <div className="col" style={{flex:1}}>
-                  <span style={{fontWeight:700,fontSize:14}}>{o.label}</span>
-                  <span style={{fontSize:12,color:"var(--t3)"}}>{o.desc}</span>
-                </div>
-                {d.equipment===o.id && <Ic n="check" s={16} c="var(--accent)" w={2.2}/>}
+              <div key={o.id} className="lrow" style={{borderRadius:16,border:`1.5px solid ${d.equipment===o.id?"rgba(255,107,0,.4)":"rgba(0,0,0,.08)"}`,background:d.equipment===o.id?"rgba(255,107,0,.06)":"white",padding:"13px 16px",marginBottom:0,cursor:"pointer"}} onClick={()=>set("equipment",o.id)}>
+                <div style={{width:36,height:36,borderRadius:10,background:d.equipment===o.id?"rgba(255,107,0,.12)":"rgba(0,0,0,.05)",display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n={o.icon} s={17} c={d.equipment===o.id?"var(--accent)":"var(--t3)"}/></div>
+                <div className="col" style={{flex:1}}><span style={{fontWeight:700,fontSize:14}}>{o.label}</span><span style={{fontSize:12,color:"var(--t3)"}}>{o.desc}</span></div>
+                {d.equipment===o.id&&<Ic n="check" s={16} c="var(--accent)" w={2.2}/>}
               </div>
             ))}
-            {d.equipment==="custom" && <div style={{marginTop:4}}>
-              <label className="lbl">Describe tu equipamiento exacto</label>
-              <textarea className="inp" style={{resize:"none",height:90,fontSize:14}} placeholder="Ej: 2 mancuernas ajustables hasta 20kg, barra olímpica, banco plano, banda de resistencia media..." value={d.customEquip} onChange={e=>set("customEquip",e.target.value)}/>
-            </div>}
+            {d.equipment==="custom"&&<textarea className="inp" style={{resize:"none",height:80,fontSize:14}} placeholder="Ej: 2 mancuernas 20kg, barra olímpica, banco..." value={d.customEquip} onChange={e=>set("customEquip",e.target.value)}/>}
           </div>}
-
-          {step===4 && <div style={{display:"flex",flexDirection:"column",gap:14}}>
+          {step===4&&<div style={{display:"flex",flexDirection:"column",gap:14}}>
             <div><label className="lbl">Días disponibles / semana</label>
-              <div className="row" style={{gap:8}}>
-                {[2,3,4,5,6].map(n=><div key={n} className={`pill${d.days===n?" sel":""}`} style={{flex:1}} onClick={()=>set("days",n)}>{n}d</div>)}
-              </div>
+              <div className="row" style={{gap:8}}>{[2,3,4,5,6].map(n=><div key={n} className={`pill${d.days===n?" sel":""}`} style={{flex:1}} onClick={()=>set("days",n)}>{n}d</div>)}</div>
             </div>
             <div><label className="lbl">Nivel de experiencia</label>
-              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:9}}>
-                {["Principiante","Intermedio","Avanzado"].map(l=><div key={l} className={`pill${d.experience===l?" sel":""}`} onClick={()=>set("experience",l)}>{l}</div>)}
-              </div>
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:9}}>{["Principiante","Intermedio","Avanzado"].map(l=><div key={l} className={`pill${d.experience===l?" sel":""}`} onClick={()=>set("experience",l)}>{l}</div>)}</div>
             </div>
           </div>}
-
-          {step===5 && <div style={{display:"flex",flexDirection:"column",gap:12}}>
-            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
-              {["Omnívoro","Vegetariano","Vegano","Keto / Low-carb","Mediterránea","Sin preferencia"].map(x=>(
-                <div key={x} className={`pill${d.diet===x?" sel":""}`} onClick={()=>set("diet",x)}>{x}</div>
-              ))}
-            </div>
+          {step===5&&<div style={{display:"flex",flexDirection:"column",gap:12}}>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>{["Omnívoro","Vegetariano","Vegano","Keto","Mediterránea","Sin preferencia"].map(x=><div key={x} className={`pill${d.diet===x?" sel":""}`} onClick={()=>set("diet",x)}>{x}</div>)}</div>
             <div><label className="lbl">Alergias / intolerancias</label>
-              <div className="row" style={{gap:7,flexWrap:"wrap"}}>
-                {["Gluten","Lactosa","Frutos secos","Marisco","Soja","Huevo"].map(a=>(
-                  <div key={a} className={`pill${d.allergies.includes(a)?" sel":""}`} style={{padding:"8px 13px"}} onClick={()=>tog("allergies",a)}>{a}</div>
-                ))}
-              </div>
+              <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>{["Gluten","Lactosa","Frutos secos","Marisco","Soja","Huevo"].map(a=><div key={a} className={`pill${d.allergies.includes(a)?" sel":""}`} style={{padding:"8px 13px"}} onClick={()=>tog("allergies",a)}>{a}</div>)}</div>
             </div>
           </div>}
-
-          {step===6 && <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
-            {["Diabetes","Hipertensión","Lesión lumbar","Rodilla/cadera","Corazón","Sin condiciones"].map(h=>(
-              <div key={h} className={`pill${d.health.includes(h)?" sel":""}`} onClick={()=>tog("health",h)}>{h}</div>
-            ))}
-          </div>}
-
-          {step===7 && <div style={{display:"flex",flexDirection:"column",gap:14}}>
+          {step===6&&<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>{["Diabetes","Hipertensión","Lesión lumbar","Rodilla/cadera","Corazón","Sin condiciones"].map(h=><div key={h} className={`pill${d.health.includes(h)?" sel":""}`} onClick={()=>tog("health",h)}>{h}</div>)}</div>}
+          {step===7&&<div style={{display:"flex",flexDirection:"column",gap:14}}>
             <div><label className="lbl">Frecuencia de pesaje</label>
-              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:9}}>
-                {[{v:"daily",l:"Diario"},{v:"3days",l:"Cada 3 días"},{v:"weekly",l:"Semanal"}].map(o=>(
-                  <div key={o.v} className={`pill${d.weighFreq===o.v?" sel":""}`} onClick={()=>set("weighFreq",o.v)}>{o.l}</div>
-                ))}
-              </div>
-            </div>
-            <div style={{padding:"14px 16px",borderRadius:16,background:"rgba(0,122,255,.06)",border:"1px solid rgba(0,122,255,.15)"}}>
-              <p style={{fontSize:13,color:"var(--t2)",lineHeight:1.6}}>
-                El calendario te recordará automáticamente medirte, pesarte y hacer fotos según la frecuencia elegida.
-              </p>
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:9}}>{[{v:"daily",l:"Diario"},{v:"3days",l:"Cada 3d"},{v:"weekly",l:"Semanal"}].map(o=><div key={o.v} className={`pill${d.weighFreq===o.v?" sel":""}`} onClick={()=>set("weighFreq",o.v)}>{o.l}</div>)}</div>
             </div>
           </div>}
         </div>
       </div>
-
-      <div style={{padding:"20px 22px 32px",display:"flex",flexDirection:"column",gap:9}}>
+      <div style={{padding:"20px 22px 36px",display:"flex",flexDirection:"column",gap:9}}>
         <button className="btn btnp" style={{width:"100%",opacity:canNext()?1:.38}} onClick={next} disabled={!canNext()}>
-          {step<steps.length-1?"Continuar":"Empezar mi transformación"}<Ic n="arrowr" s={16} c="white" w={2}/>
+          {step<steps.length-1?"Continuar":"Empezar transformación"}<Ic n="arrowr" s={16} c="white" w={2}/>
         </button>
-        {step>0 && <button className="btn btng" style={{width:"100%"}} onClick={()=>setStep(s=>s-1)}><Ic n="arrowl" s={15} c="var(--t2)" w={1.8}/>Atrás</button>}
+        {step>0&&<button className="btn btng" style={{width:"100%"}} onClick={()=>setStep(s=>s-1)}><Ic n="arrowl" s={15} c="var(--t2)" w={1.8}/>Atrás</button>}
       </div>
     </div>
   );
 }
 
-// ─── HOME ─────────────────────────────────────────────────────────────────────
-function HomeTab({ profile }) {
-  const w=parseFloat(profile?.weight||75), tw=parseFloat(profile?.targetWeight||70);
-  const diff=Math.abs(w-tw), bmi=profile?.height?(w/Math.pow(parseFloat(profile.height)/100,2)).toFixed(1):"—";
+// ─── HOME TAB ─────────────────────────────────────────────────────────────────
+function HomeTab({profile,water,setWater}){
+  const w=parseFloat(profile?.weight||75),tw=parseFloat(profile?.targetWeight||70);
+  const diff=Math.abs(w-tw),bmi=profile?.height?(w/Math.pow(parseFloat(profile.height)/100,2)).toFixed(1):"—";
+  const pct=Math.max(5,Math.round(100-diff*10));
   const goalMap={lose:"Perder grasa",gain:"Ganar músculo",recomp:"Recomposición",health:"Mejorar salud",athletic:"Rendimiento",maintain:"Mantener"};
-  const pct = Math.max(5, Math.round(100-diff*10));
-
-  return <>
+  const todayWeights=LS.get("weights",[]);
+  const todayW=todayWeights[todayWeights.length-1]?.v||w;
+  return<>
     <div className="ph">
-      <div>
-        <div style={{fontSize:13,color:"var(--t2)",fontWeight:500}}>Buenos días ☀️</div>
-        <div style={{fontSize:22,fontWeight:800,letterSpacing:-.5}}>Dashboard</div>
-      </div>
-      <div className="row" style={{gap:8}}>
-        <div className="ibt"><Ic n="bell" s={17} c="var(--t2)"/></div>
-        <div style={{width:36,height:36,borderRadius:10,background:"linear-gradient(135deg,#FF8C3A,#D45000)",display:"flex",alignItems:"center",justifyContent:"center",boxShadow:"0 2px 8px rgba(255,107,0,.25)"}}>
-          <span style={{fontSize:13,fontWeight:800,color:"white"}}>{(profile?.sex||"U")[0]}</span>
-        </div>
-      </div>
+      <div><div style={{fontSize:13,color:"var(--t2)",fontWeight:500}}>Buenos días ☀️</div><div style={{fontSize:22,fontWeight:800,letterSpacing:-.5}}>Dashboard</div></div>
+      <Logo size={34}/>
     </div>
-
     <div className="pc">
-      {/* HERO */}
-      <div className="card-accent" style={{marginBottom:14}}>
+      <div className="card-accent">
         <div className="row" style={{justifyContent:"space-between",alignItems:"flex-start"}}>
           <div>
-            <div className="badge" style={{background:"rgba(255,255,255,.22)",color:"rgba(255,255,255,.95)",marginBottom:9}}>
-              <Ic n="target" s={9} c="white" w={2}/>{goalMap[profile?.goal]||"Objetivo"}
-            </div>
+            <div className="badge" style={{background:"rgba(255,255,255,.22)",color:"rgba(255,255,255,.95)",marginBottom:9}}><Ic n="target" s={9} c="white" w={2}/>{goalMap[profile?.goal]||"Objetivo"}</div>
             <div style={{fontSize:32,fontWeight:900,letterSpacing:-1,color:"white",lineHeight:1}}>{diff>0?`${diff.toFixed(1)} kg`:"¡Meta!"}</div>
-            <div style={{fontSize:13,color:"rgba(255,255,255,.72)",marginTop:4}}>{diff>0?`para llegar a ${tw} kg`:"Objetivo alcanzado"}</div>
+            <div style={{fontSize:13,color:"rgba(255,255,255,.72)",marginTop:4}}>{diff>0?`para llegar a ${tw} kg`:"Objetivo alcanzado 🎉"}</div>
           </div>
           <Ring value={pct} max={100} size={74} stroke={6} color="rgba(255,255,255,.95)" bg="rgba(255,255,255,.22)">
             <span style={{fontSize:15,fontWeight:900,color:"white"}}>{pct}%</span>
           </Ring>
         </div>
-        <div className="div" style={{background:"rgba(255,255,255,.18)",margin:"12px 0"}}/>
+        <div style={{height:1,background:"rgba(255,255,255,.18)",margin:"12px 0"}}/>
         <div className="row" style={{justifyContent:"space-around"}}>
-          {[["Actual",`${w}kg`],["Objetivo",`${tw}kg`],["IMC",bmi],["Nivel",profile?.experience||"—"]].map(([l,v])=>(
-            <div key={l} style={{textAlign:"center"}}>
-              <div style={{fontSize:15,fontWeight:800,color:"white"}}>{v}</div>
-              <div style={{fontSize:10,color:"rgba(255,255,255,.6)",fontWeight:600,textTransform:"uppercase",letterSpacing:.4}}>{l}</div>
-            </div>
+          {[["Actual",`${todayW}kg`],["Objetivo",`${tw}kg`],["IMC",bmi],["Nivel",profile?.experience||"—"]].map(([l,v])=>(
+            <div key={l} style={{textAlign:"center"}}><div style={{fontSize:15,fontWeight:800,color:"white"}}>{v}</div><div style={{fontSize:10,color:"rgba(255,255,255,.6)",fontWeight:600,textTransform:"uppercase"}}>{l}</div></div>
+          ))}
+        </div>
+      </div>
+
+      {/* WATER TRACKER */}
+      <div className="wcard" style={{padding:16,marginBottom:12}}>
+        <div className="row" style={{justifyContent:"space-between",marginBottom:10}}>
+          <div className="row" style={{gap:8}}>
+            <div style={{width:36,height:36,borderRadius:11,background:"rgba(0,199,190,.12)",display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n="drop" s={17} c="var(--mint)"/></div>
+            <div className="col"><span style={{fontWeight:700,fontSize:14}}>Agua</span><span style={{fontSize:12,color:"var(--t3)"}}>{water.toFixed(1)} / 2.5 L</span></div>
+          </div>
+          <div className="row" style={{gap:6}}>
+            <button className="btn" style={{background:"rgba(0,199,190,.1)",color:"var(--mint)",border:"1px solid rgba(0,199,190,.2)",padding:"7px 12px",borderRadius:12,fontSize:13,fontWeight:700}} onClick={()=>setWater(p=>Math.min(p+0.25,5))}>+250ml</button>
+            <button className="ibt" onClick={()=>setWater(0)} style={{background:"rgba(255,45,85,.08)"}}><Ic n="refresh" s={14} c="var(--pink)"/></button>
+          </div>
+        </div>
+        <div className="pbar"><div className="pfill" style={{width:`${Math.min(water/2.5*100,100)}%`,background:"var(--mint)"}}/></div>
+        <div style={{display:"flex",gap:4,marginTop:8}}>
+          {[0.25,0.5,0.75,1,1.25,1.5,1.75,2,2.25,2.5].map((v,i)=>(
+            <div key={i} style={{flex:1,height:20,borderRadius:4,background:water>=v?"var(--mint)":"rgba(0,0,0,.06)",transition:"background .3s",cursor:"pointer"}} onClick={()=>setWater(v)}/>
           ))}
         </div>
       </div>
 
       {/* DAILY RINGS */}
-      <div className="sh"><span style={{fontSize:17,fontWeight:700,letterSpacing:-.3}}>Hoy</span><span style={{fontSize:12,color:"var(--t2)"}}>Lun 10 Mar</span></div>
+      <div className="sh"><span style={{fontSize:17,fontWeight:700}}>Hoy</span></div>
       <div className="wcard" style={{padding:"4px 0"}}>
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr"}}>
-          {[{l:"Cal",v:1240,max:2100,c:"#FF6B00",u:"kcal"},{l:"Prot.",v:95,max:160,c:"var(--blue)",u:"g"},{l:"Agua",v:1.4,max:2.5,c:"var(--mint)",u:"L"},{l:"Pasos",v:6200,max:10000,c:"var(--yellow)",u:"k"}].map((r,i)=>(
+          {[{l:"Cal",v:1240,max:2100,c:"var(--accent)"},{l:"Prot.",v:95,max:160,c:"var(--blue)"},{l:"Agua",v:Math.round(water*10)/10,max:2.5,c:"var(--mint)"},{l:"Pasos",v:6200,max:10000,c:"var(--yellow)"}].map((r,i)=>(
             <div key={r.l} style={{display:"flex",flexDirection:"column",alignItems:"center",gap:5,padding:"14px 4px",borderRight:i<3?"1px solid rgba(0,0,0,.05)":"none"}}>
               <Ring value={r.v} max={r.max} size={48} stroke={5} color={r.c}><span style={{fontSize:8,fontWeight:900,color:"var(--t1)"}}>{Math.round(r.v/r.max*100)}%</span></Ring>
-              <span style={{fontSize:9,fontWeight:700,color:"var(--t3)",textTransform:"uppercase",letterSpacing:.4}}>{r.l}</span>
-              <span style={{fontSize:11,fontWeight:700,color:"var(--t1)"}}>{r.v}<span style={{fontSize:8,color:"var(--t3)"}}>{r.u}</span></span>
+              <span style={{fontSize:9,fontWeight:700,color:"var(--t3)",textTransform:"uppercase"}}>{r.l}</span>
             </div>
           ))}
         </div>
       </div>
 
-      {/* NEXT MILESTONE */}
-      <div className="sh"><span style={{fontSize:17,fontWeight:700,letterSpacing:-.3}}>Próximo hito</span></div>
-      <div className="wcard" style={{padding:16,marginBottom:12}}>
-        <div className="row" style={{marginBottom:10}}>
-          <div style={{width:38,height:38,borderRadius:11,background:"rgba(255,107,0,.1)",display:"flex",alignItems:"center",justifyContent:"center"}}>
-            <Ic n="milestone" s={18} c="var(--accent)"/>
-          </div>
-          <div className="col" style={{flex:1}}>
-            <span style={{fontWeight:700,fontSize:14}}>Fin Bloque 1 — Adaptación</span>
-            <span style={{fontSize:12,color:"var(--t3)"}}>Sem. 4 · 18 días restantes</span>
-          </div>
-          <div className="badge ba">Bloque 1</div>
-        </div>
-        <div className="pbar"><div className="pfill" style={{width:"55%",background:"var(--accent)"}}/></div>
-        <div className="row" style={{justifyContent:"space-between",marginTop:6}}>
-          <span style={{fontSize:11,color:"var(--t3)"}}>55% completado</span>
-          <span style={{fontSize:11,color:"var(--accent)",fontWeight:700}}>18 días</span>
-        </div>
-      </div>
-
-      {/* AI COACH */}
       <div className="wcard" style={{padding:16}}>
         <div className="row" style={{marginBottom:10}}>
-          <div style={{width:38,height:38,borderRadius:11,background:"rgba(255,107,0,.1)",border:"1px solid rgba(255,107,0,.18)",display:"flex",alignItems:"center",justifyContent:"center"}}>
-            <Ic n="sparkle" s={17} c="var(--accent)"/>
-          </div>
-          <div className="col" style={{flex:1}}>
-            <span style={{fontWeight:700,fontSize:14}}>Coach IA</span>
-            <span style={{fontSize:12,color:"var(--t3)"}}>Recomendación del día</span>
-          </div>
+          <div style={{width:38,height:38,borderRadius:11,background:"rgba(255,107,0,.1)",display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n="sparkle" s={17} c="var(--accent)"/></div>
+          <div className="col" style={{flex:1}}><span style={{fontWeight:700,fontSize:14}}>Coach IA</span><span style={{fontSize:12,color:"var(--t3)"}}>Recomendación del día</span></div>
         </div>
-        <p style={{fontSize:14,color:"var(--t2)",lineHeight:1.6}}>Llevas <strong style={{color:"var(--t1)"}}>7 días</strong> en racha. Hoy toca <strong style={{color:"var(--t1)"}}>Empuje A</strong>. Tu press banca mejoró un <span className="gtext" style={{fontWeight:800}}>12%</span> este mes. Mantén la técnica en series pesadas.</p>
-        <button className="btn btnp" style={{width:"100%",marginTop:12,padding:"13px"}}><Ic n="bolt" s={15} c="white" w={2}/>Iniciar sesión</button>
-      </div>
-
-      {/* TODAY MEALS */}
-      <div className="sh" style={{marginTop:4}}><span style={{fontSize:17,fontWeight:700,letterSpacing:-.3}}>Nutrición hoy</span><span style={{fontSize:13,fontWeight:600,color:"var(--accent)"}}>+ Añadir</span></div>
-      <div className="wcard">
-        {[{n:"Desayuno",t:"08:30",k:380,done:true},{n:"Comida",t:"14:00",k:650,done:true},{n:"Cena",t:"21:00",k:null,done:false}].map((meal,i)=>(
-          <div key={meal.n} className="lrow">
-            <div style={{width:36,height:36,borderRadius:10,background:meal.done?"rgba(255,107,0,.08)":"rgba(0,0,0,.04)",display:"flex",alignItems:"center",justifyContent:"center"}}>
-              <Ic n="leaf" s={16} c={meal.done?"var(--accent)":"var(--t4)"}/>
-            </div>
-            <div className="col" style={{flex:1}}>
-              <span style={{fontWeight:600,fontSize:14}}>{meal.n}</span>
-              <span style={{fontSize:12,color:"var(--t3)"}}>{meal.t}</span>
-            </div>
-            {meal.done?<span style={{fontWeight:700,fontSize:14}}>{meal.k}<span style={{fontSize:11,color:"var(--t3)",fontWeight:500}}> kcal</span></span>:<div className="badge by">Pendiente</div>}
-            <Ic n="chevron" s={14} c="var(--t4)"/>
-          </div>
-        ))}
+        <p style={{fontSize:14,color:"var(--t2)",lineHeight:1.6}}>Llevas <strong style={{color:"var(--t1)"}}>7 días</strong> en racha. Hoy toca <strong style={{color:"var(--t1)"}}>Empuje A</strong>. Tu press banca mejoró un <span className="gtext" style={{fontWeight:800}}>12%</span> este mes. ¡Sigue así!</p>
       </div>
       <div style={{height:8}}/>
     </div>
@@ -496,320 +432,140 @@ function HomeTab({ profile }) {
 }
 
 // ─── TRAINING TAB ─────────────────────────────────────────────────────────────
-function TrainingTab({ profile }) {
-  const [view, setView] = useState("main"); // main | routine | live | physical | calendar
-  const [hz, setHz] = useState("current");
-  const [lDone, setLDone] = useState({});
-  const [genLoading, setGenLoading] = useState(false);
-  const [generatedRoutine, setGeneratedRoutine] = useState(null);
-  const [physicalAnalysis, setPhysicalAnalysis] = useState(null);
-  const [physLoading, setPhysLoading] = useState(false);
-  const [calMonth] = useState(new Date());
-  const [chatInput, setChatInput] = useState("");
-  const [chatMsgs, setChatMsgs] = useState([{role:"ai",text:"Soy tu coach de entrenamiento. Puedo generarte una rutina personalizada, ajustar la actual o responder cualquier duda sobre tu progreso."}]);
-  const [chatLoad, setChatLoad] = useState(false);
+function TrainingTab({profile}){
+  const[view,setView]=useState("main");
+  const[genLoad,setGenLoad]=useState(false);
+  const[routine,setRoutine]=useState(null);
+  const[chatMsgs,setChatMsgs]=useState([{role:"ai",text:"Puedo generarte una rutina personalizada o resolver cualquier duda sobre tu entrenamiento."}]);
+  const[chatInput,setChatInput]=useState("");
+  const[chatLoad,setChatLoad]=useState(false);
+  const[done,setDone]=useState({});
+  const[timer,setTimer]=useState(null);// {active,secs,total,label}
+  const[restTimer,setRestTimer]=useState(null);
+  const timerRef=useRef(null);
+  const equip=EQUIP_PRESETS.find(e=>e.id===profile?.equipment)?.label||profile?.customEquip||"Gimnasio completo";
 
-  const equip = profile?.equipment==="custom" ? profile?.customEquip : EQUIP_PRESETS.find(e=>e.id===profile?.equipment)?.label || "Gimnasio completo";
+  useEffect(()=>{
+    if(timer?.active){
+      timerRef.current=setInterval(()=>{
+        setTimer(p=>{
+          if(!p||p.secs<=0){clearInterval(timerRef.current);return{...p,active:false,secs:0};}
+          return{...p,secs:p.secs-1};
+        });
+      },1000);
+    }else clearInterval(timerRef.current);
+    return()=>clearInterval(timerRef.current);
+  },[timer?.active]);
 
-  const generateRoutine = async () => {
-    setGenLoading(true);
-    const sys = `Eres un entrenador personal experto. Genera rutinas de entrenamiento detalladas, realistas y progresivas. Responde siempre en español.`;
-    const prompt = `Diseña una rutina completa de entrenamiento para:
-- Objetivo: ${profile?.goal||"pérdida de grasa"}
-- Equipamiento: ${equip}
-- Días disponibles: ${profile?.days||4} días/semana
-- Nivel: ${profile?.experience||"Intermedio"}
-- Condiciones de salud: ${profile?.health?.join(", ")||"ninguna"}
-- Peso: ${profile?.weight}kg, Altura: ${profile?.height}cm
+  const fmt=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
+  const startRest=(secs=90,label="Descanso")=>setTimer({active:true,secs,total:secs,label});
 
-Incluye: nombre de la sesión, ejercicios con series×reps y RPE, notas de progresión. Formato con encabezados en negrita.`;
-    const result = await callAI(prompt, sys);
-    setGeneratedRoutine(result);
-    setGenLoading(false);
-    setView("routine");
+  const genRoutine=async()=>{
+    setGenLoad(true);
+    const r=await callAI(`Diseña una rutina de ${profile?.days||4} días/semana para ${equip}. Nivel ${profile?.experience||"Intermedio"}. Objetivo: ${profile?.goal||"recomposición"}. Formato estructurado con bloques, series y repeticiones.`,"Eres coach de fitness experto. Responde en español, directo y técnico.");
+    setRoutine(r);setGenLoad(false);setView("routine");
+  };
+  const sendChat=async(t)=>{
+    if(!t.trim())return;
+    setChatMsgs(p=>[...p,{role:"user",text:t}]);setChatInput("");setChatLoad(true);
+    const r=await callAI(t,`Coach fitness. Equip:${equip}. Objetivo:${profile?.goal}. Nivel:${profile?.experience}. Responde en español, conciso.`);
+    setChatMsgs(p=>[...p,{role:"ai",text:r}]);setChatLoad(false);
   };
 
-  const analyzePhysical = async () => {
-    setPhysLoading(true);
-    const result = await callAI("físico objetivo análisis", "analiza físico");
-    try {
-      const parsed = JSON.parse(result);
-      setPhysicalAnalysis(parsed);
-    } catch { setPhysicalAnalysis({ feasible:true, timeMonths:8, currentAssessment:"Buen punto de partida.", targetAssessment:"Objetivo alcanzable.", plan:["Fase 1: Base","Fase 2: Volumen","Fase 3: Definición"], warnings:[] }); }
-    setPhysLoading(false);
-    setView("physical");
-  };
+  const EXS=[{n:"Press Banca",s:"4×8",w:"60kg",rest:90},{n:"Press Inclinado",s:"3×10",w:"50kg",rest:90},{n:"Aperturas cable",s:"3×12",w:"15kg",rest:60},{n:"Press Militar",s:"4×8",w:"45kg",rest:90},{n:"Elev. laterales",s:"4×12",w:"10kg",rest:60},{n:"Fondos",s:"3×máx",w:"Corporal",rest:60}];
 
-  const sendChat = async (text) => {
-    if(!text.trim()) return;
-    const msgs = [...chatMsgs, {role:"user",text}];
-    setChatMsgs(msgs); setChatInput(""); setChatLoad(true);
-    const reply = await callAI(text, `Eres un coach de entrenamiento. Equipamiento del usuario: ${equip}. Objetivo: ${profile?.goal}. Nivel: ${profile?.experience}. Sé directo y técnico.`);
-    setChatMsgs(p=>[...p,{role:"ai",text:reply}]); setChatLoad(false);
-  };
-
-  const exs = [{n:"Press Banca",s:"4×8",wt:"60 kg",m:"Pecho"},{n:"Press Inclinado",s:"3×10",wt:"50 kg",m:"Pecho sup."},{n:"Aperturas cable",s:"3×12",wt:"15 kg",m:"Pecho"},{n:"Press Militar",s:"4×8",wt:"45 kg",m:"Hombro"},{n:"Elevaciones lat.",s:"4×12",wt:"10 kg",m:"Hombro"},{n:"Fondos",s:"3×máx",wt:"Peso corp.",m:"Tríceps"}];
-
-  // LIVE WORKOUT
-  if (view==="live") return (
-    <div className="app" style={{background:"linear-gradient(180deg,#F5F5FA,#EEEEEF)"}}>
-      <div style={{flex:1,overflowY:"auto",padding:"52px 16px 0",scrollbarWidth:"none"}}>
-        <div className="row" style={{marginBottom:18}}>
-          <button className="ibt" onClick={()=>setView("main")}><Ic n="arrowl" s={16} c="var(--t1)"/></button>
-          <div className="col" style={{flex:1}}>
-            <span style={{fontWeight:800,fontSize:17}}>Empuje A</span>
-            <span style={{fontSize:12,color:"var(--t3)"}}>{Object.keys(lDone).filter(k=>lDone[k]).length}/{exs.length} · 38 min</span>
-          </div>
-          <div className="badge ba"><Ic n="clock" s={10} c="var(--accent)"/>38:22</div>
-        </div>
+  if(view==="live")return(
+    <div style={{display:"flex",flexDirection:"column",height:"100%"}}>
+      <div style={{padding:"52px 16px 12px"}} className="row">
+        <button className="ibt" onClick={()=>setView("main")}><Ic n="arrowl" s={16} c="var(--t1)"/></button>
+        <div className="col" style={{flex:1}}><span style={{fontWeight:800,fontSize:17}}>Empuje A</span><span style={{fontSize:12,color:"var(--t3)"}}>{Object.values(done).filter(Boolean).length}/{EXS.length} completados</span></div>
+        {timer&&<div style={{padding:"6px 14px",borderRadius:999,background:timer.active?"var(--accent)":"rgba(0,0,0,.07)",color:timer.active?"white":"var(--t2)",fontWeight:700,fontSize:15,fontFamily:"monospace"}} onClick={()=>setTimer(p=>({...p,active:!p.active}))}>{fmt(timer.secs)}</div>}
+      </div>
+      {timer&&<div style={{padding:"0 16px 8px"}}><div className="pbar"><div className="pfill" style={{width:`${(timer.secs/timer.total)*100}%`,background:"var(--accent)"}}/></div><div style={{fontSize:11,color:"var(--t3)",marginTop:4}}>{timer.label} · toca para pausar</div></div>}
+      <div style={{flex:1,overflowY:"auto",padding:"0 16px 8px"}}>
         <div className="wcard" style={{padding:"4px 0"}}>
-          {exs.map((ex,i)=>(
-            <div key={i} className="lrow" style={{opacity:lDone[i]?.6:1,cursor:"pointer"}} onClick={()=>setLDone(p=>({...p,[i]:!p[i]}))}>
-              <div style={{width:40,height:40,borderRadius:12,background:lDone[i]?"rgba(52,199,89,.1)":"rgba(255,107,0,.08)",border:`1px solid ${lDone[i]?"rgba(52,199,89,.25)":"rgba(255,107,0,.15)"}`,display:"flex",alignItems:"center",justifyContent:"center"}}>
-                <Ic n={lDone[i]?"check":"dumbbell"} s={18} c={lDone[i]?"var(--green)":"var(--accent)"} w={lDone[i]?2.2:1.5}/>
+          {EXS.map((ex,i)=>(
+            <div key={i} className="lrow" style={{opacity:done[i]?.9:1,cursor:"pointer"}} onClick={()=>{setDone(p=>({...p,[i]:!p[i]}));if(!done[i])startRest(ex.rest,`Descanso — ${ex.n}`);}}>
+              <div style={{width:40,height:40,borderRadius:12,background:done[i]?"rgba(52,199,89,.1)":"rgba(255,107,0,.08)",display:"flex",alignItems:"center",justifyContent:"center"}}>
+                <Ic n={done[i]?"check":"dumbbell"} s={18} c={done[i]?"var(--green)":"var(--accent)"} w={done[i]?2.2:1.5}/>
               </div>
-              <div className="col" style={{flex:1}}>
-                <span style={{fontWeight:600,fontSize:14,textDecoration:lDone[i]?"line-through":"none",color:lDone[i]?"var(--t3)":"var(--t1)"}}>{ex.n}</span>
-                <span style={{fontSize:12,color:"var(--t3)"}}>{ex.m}</span>
-              </div>
-              <div style={{textAlign:"right"}}>
-                <div style={{fontWeight:700,fontSize:14}}>{ex.s}</div>
-                <div style={{fontSize:12,color:"var(--t3)"}}>{ex.wt}</div>
-              </div>
+              <div className="col" style={{flex:1}}><span style={{fontWeight:600,fontSize:14,textDecoration:done[i]?"line-through":"none"}}>{ex.n}</span><span style={{fontSize:12,color:"var(--t3)"}}>{ex.s} · {ex.w}</span></div>
+              <button className="btn" style={{padding:"5px 10px",fontSize:12,borderRadius:10,background:"rgba(0,0,0,.05)",color:"var(--t2)",border:"none",flexShrink:0}} onClick={e=>{e.stopPropagation();startRest(ex.rest,`Descanso — ${ex.n}`);}}>
+                <Ic n="clock" s={12} c="var(--t2)"/>{ex.rest}s
+              </button>
             </div>
           ))}
         </div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8,marginBottom:12}}>
+          {[{l:"60s",s:60},{l:"90s",s:90},{l:"2min",s:120}].map(({l,s})=>(
+            <button key={l} className="btn btng" style={{padding:"10px 0",borderRadius:14,fontSize:13}} onClick={()=>startRest(s,`Descanso ${l}`)}>⏱ {l}</button>
+          ))}
+        </div>
       </div>
-      <div style={{padding:"16px 16px 32px"}}>
+      <div style={{padding:"12px 16px 28px"}}>
         <button className="btn btnp" style={{width:"100%"}} onClick={()=>setView("main")}><Ic n="check" s={17} c="white" w={2}/>Finalizar entrenamiento</button>
       </div>
     </div>
   );
 
-  // GENERATED ROUTINE
-  if (view==="routine") return (
-    <div className="app" style={{background:"linear-gradient(180deg,#F5F5FA,#EEEEEF)"}}>
+  if(view==="routine")return(
+    <div style={{display:"flex",flexDirection:"column",height:"100%"}}>
       <div style={{padding:"52px 16px 12px"}} className="row">
         <button className="ibt" onClick={()=>setView("main")}><Ic n="arrowl" s={16} c="var(--t1)"/></button>
         <span style={{fontWeight:800,fontSize:17,flex:1}}>Rutina personalizada</span>
-        <div className="badge ba">{equip.split(" ")[0]}</div>
       </div>
-      <div style={{flex:1,overflowY:"auto",padding:"0 16px 20px",scrollbarWidth:"none"}}>
-        <div className="wcard" style={{padding:18}}>
-          <pre style={{fontSize:13,lineHeight:1.75,color:"var(--t1)",whiteSpace:"pre-wrap",fontFamily:"var(--font)"}}>{generatedRoutine}</pre>
-        </div>
-        <button className="btn btnp" style={{width:"100%"}} onClick={()=>setView("live")}><Ic n="bolt" s={16} c="white" w={2}/>Iniciar esta sesión</button>
+      <div style={{flex:1,overflowY:"auto",padding:"0 16px 20px"}}>
+        <div className="wcard" style={{padding:18}}><pre style={{fontSize:13,lineHeight:1.75,color:"var(--t1)",whiteSpace:"pre-wrap",fontFamily:"inherit"}}>{routine}</pre></div>
+        <button className="btn btnp" style={{width:"100%"}} onClick={()=>setView("live")}><Ic n="bolt" s={16} c="white" w={2}/>Iniciar sesión con esta rutina</button>
       </div>
     </div>
   );
 
-  // PHYSICAL ANALYSIS
-  if (view==="physical") return (
-    <div className="app" style={{background:"linear-gradient(180deg,#F5F5FA,#EEEEEF)"}}>
-      <div style={{padding:"52px 16px 12px"}} className="row">
-        <button className="ibt" onClick={()=>setView("main")}><Ic n="arrowl" s={16} c="var(--t1)"/></button>
-        <span style={{fontWeight:800,fontSize:17,flex:1}}>Análisis de físico</span>
-      </div>
-      <div style={{flex:1,overflowY:"auto",padding:"0 16px 20px",scrollbarWidth:"none"}}>
-        {physicalAnalysis && <>
-          <div className={physicalAnalysis.feasible?"card-green":"card-accent"} style={{marginBottom:14}}>
-            <div style={{fontSize:13,color:"rgba(255,255,255,.75)",marginBottom:4}}>Objetivo</div>
-            <div style={{fontSize:24,fontWeight:900,color:"white",marginBottom:4}}>{physicalAnalysis.feasible?"Alcanzable":"Muy exigente"}</div>
-            <div style={{fontSize:15,color:"rgba(255,255,255,.85)",fontWeight:600}}>Tiempo estimado: <strong>{physicalAnalysis.timeMonths} meses</strong></div>
-          </div>
-          <div className="wcard" style={{padding:16,marginBottom:11}}>
-            <div style={{fontWeight:700,marginBottom:8}}>Físico actual</div>
-            <p style={{fontSize:14,color:"var(--t2)",lineHeight:1.6}}>{physicalAnalysis.currentAssessment}</p>
-          </div>
-          <div className="wcard" style={{padding:16,marginBottom:11}}>
-            <div style={{fontWeight:700,marginBottom:8}}>Físico objetivo</div>
-            <p style={{fontSize:14,color:"var(--t2)",lineHeight:1.6}}>{physicalAnalysis.targetAssessment}</p>
-          </div>
-          <div className="wcard" style={{padding:16,marginBottom:11}}>
-            <div style={{fontWeight:700,marginBottom:12}}>Plan de fases</div>
-            {physicalAnalysis.plan?.map((p,i)=>(
-              <div key={i} className="row" style={{padding:"10px 0",borderBottom:i<physicalAnalysis.plan.length-1?"1px solid var(--border)":"none",gap:12}}>
-                <div style={{width:26,height:26,borderRadius:8,background:"rgba(255,107,0,.1)",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
-                  <span style={{fontSize:12,fontWeight:800,color:"var(--accent)"}}>{i+1}</span>
-                </div>
-                <span style={{fontSize:13,color:"var(--t2)",lineHeight:1.5}}>{p}</span>
-              </div>
-            ))}
-          </div>
-          {physicalAnalysis.warnings?.length>0 && <div className="wcard" style={{padding:16}}>
-            <div style={{fontWeight:700,marginBottom:8,color:"var(--yellow)"}}>Consideraciones</div>
-            {physicalAnalysis.warnings.map((w,i)=>(
-              <div key={i} className="row" style={{gap:8,padding:"6px 0"}}>
-                <Ic n="info" s={14} c="var(--yellow)"/><span style={{fontSize:13,color:"var(--t2)",lineHeight:1.5}}>{w}</span>
-              </div>
-            ))}
-          </div>}
-        </>}
-      </div>
-    </div>
-  );
-
-  // CALENDAR VIEW
-  if (view==="calendar") {
-    const days = ["L","M","X","J","V","S","D"];
-    const today = new Date().getDate();
-    const daysInMonth = 31;
-    const eventDays = {3:"workout",7:"measure",10:"workout",14:"measure",17:"workout",21:"measure",24:"workout",28:"measure",31:"weigh"};
-    return (
-      <div className="app" style={{background:"linear-gradient(180deg,#F5F5FA,#EEEEEF)"}}>
-        <div style={{padding:"52px 16px 12px"}} className="row">
-          <button className="ibt" onClick={()=>setView("main")}><Ic n="arrowl" s={16} c="var(--t1)"/></button>
-          <span style={{fontWeight:800,fontSize:17,flex:1}}>Calendario</span>
-          <span style={{fontSize:14,fontWeight:600,color:"var(--t2)"}}>Marzo 2025</span>
-        </div>
-        <div style={{flex:1,overflowY:"auto",padding:"0 16px 20px",scrollbarWidth:"none"}}>
-          <div className="wcard" style={{padding:16,marginBottom:12}}>
-            <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:4,marginBottom:10}}>
-              {days.map(d=><div key={d} style={{textAlign:"center",fontSize:11,fontWeight:700,color:"var(--t3)",padding:"4px 0"}}>{d}</div>)}
-            </div>
-            <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:4}}>
-              {[...Array(3)].map((_,i)=><div key={"e"+i}/>)}
-              {[...Array(daysInMonth)].map((_,i)=>{
-                const d=i+1, isToday=d===today, ev=eventDays[d];
-                return <div key={d} className={`cal-day${isToday?" today":ev?" has-event":""}`} style={ev&&!isToday?{background:"rgba(0,0,0,.04)"}:{}} title={ev}>
-                  {d}
-                </div>;
-              })}
-            </div>
-          </div>
-          <div className="row" style={{gap:16,marginBottom:12,padding:"0 4px"}}>
-            {[{c:"var(--accent)",l:"Entrenamiento"},{c:"var(--green)",l:"Medición/peso"},{c:"var(--blue)",l:"Foto progreso"}].map(({c,l})=>(
-              <div key={l} className="row" style={{gap:5}}>
-                <div style={{width:8,height:8,borderRadius:999,background:c}}/><span style={{fontSize:11,color:"var(--t2)",fontWeight:500}}>{l}</span>
-              </div>
-            ))}
-          </div>
-          <div className="sh"><span style={{fontSize:17,fontWeight:700}}>Próximos eventos</span></div>
-          {[{d:"Hoy",t:"Empuje A",type:"workout",c:"var(--accent)"},{d:"Jueves 13",t:"Pesaje matutino",type:"weigh",c:"var(--blue)"},{d:"Domingo 16",t:"Fotos de progreso + medidas",type:"photo",c:"var(--purple)"},{d:"Domingo 23",t:"Fin Bloque 1 — Revisión de rutina",type:"milestone",c:"var(--green)"}].map((ev,i)=>(
-            <div key={i} className="wcard" style={{padding:"13px 16px"}}>
-              <div className="row">
-                <div style={{width:36,height:36,borderRadius:11,background:`rgba(${ev.c==="var(--accent)"?"255,107,0":ev.c==="var(--blue)"?"0,122,255":ev.c==="var(--purple)"?"175,82,222":"52,199,89"},.1)`,display:"flex",alignItems:"center",justifyContent:"center"}}>
-                  <Ic n={ev.type==="workout"?"dumbbell":ev.type==="weigh"?"scale":ev.type==="photo"?"camera":"milestone"} s={17} c={ev.c}/>
-                </div>
-                <div className="col" style={{flex:1}}>
-                  <span style={{fontWeight:600,fontSize:14}}>{ev.t}</span>
-                  <span style={{fontSize:12,color:"var(--t3)"}}>{ev.d}</span>
-                </div>
-                <Ic n="chevron" s={14} c="var(--t4)"/>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  // MAIN VIEW
-  const blocks = [
-    {n:"Bloque 1 — Adaptación",w:"Sem 1–4",f:"Técnica + resistencia muscular",status:"current",pct:55,s:["Empuje A","Tirón A","Piernas A","Full Body"]},
-    {n:"Bloque 2 — Hipertrofia I",w:"Sem 5–8",f:"Volumen moderado 3×10–12",status:"upcoming",pct:0,s:["Pecho & Hombro","Espalda & Bíceps","Piernas","Core"]},
-    {n:"Bloque 3 — Fuerza",w:"Mes 3–4",f:"Patrones básicos pesados",status:"upcoming",pct:0,s:["Sentadilla","Press Banca","Peso Muerto","Hombro","Remo"]},
-    {n:"Bloque 4 — Especialización",w:"Mes 5–6",f:"Grupos rezagados + definición",status:"upcoming",pct:0,s:["Push","Pull","Legs","HIIT","Movilidad"]},
+  const BLOCKS=[
+    {n:"Bloque 1 — Adaptación",w:"Sem 1–4",f:"Técnica + resistencia muscular",status:"current",pct:55},
+    {n:"Bloque 2 — Hipertrofia I",w:"Sem 5–8",f:"Volumen moderado 3×10–12",status:"upcoming",pct:0},
+    {n:"Bloque 3 — Fuerza",w:"Mes 3–4",f:"Patrones básicos pesados",status:"upcoming",pct:0},
+    {n:"Bloque 4 — Especialización",w:"Mes 5–6",f:"Grupos rezagados + definición",status:"upcoming",pct:0},
   ];
 
-  return <>
+  return<>
     <div className="ph">
       <div style={{fontSize:22,fontWeight:800,letterSpacing:-.5}}>Entrenamiento</div>
-      <div className="row" style={{gap:8}}>
-        <button className="ibt" onClick={()=>setView("calendar")}><Ic n="calendar" s={17} c="var(--t2)"/></button>
-        <button className="ibt" onClick={()=>setView("physical")} style={{background:"rgba(175,82,222,.1)",border:"1px solid rgba(175,82,222,.2)"}}><Ic n="photo" s={17} c="var(--purple)"/></button>
-      </div>
     </div>
     <div className="pc">
-
-      {/* EQUIPAMIENTO */}
       <div className="wcard" style={{padding:14,marginBottom:12}}>
         <div className="row" style={{justifyContent:"space-between"}}>
-          <div className="row" style={{gap:10}}>
-            <div style={{width:32,height:32,borderRadius:9,background:"rgba(0,0,0,.05)",display:"flex",alignItems:"center",justifyContent:"center"}}>
-              <Ic n="dumbbell" s={15} c="var(--t2)"/>
-            </div>
-            <div className="col">
-              <span style={{fontWeight:600,fontSize:13}}>{equip}</span>
-              <span style={{fontSize:11,color:"var(--t3)"}}>{profile?.days||4} días/sem · {profile?.experience||"Intermedio"}</span>
-            </div>
-          </div>
-          <button className="btn btng" style={{padding:"7px 13px",fontSize:12,borderRadius:999}} onClick={generateRoutine} disabled={genLoading}>
-            {genLoading?<><div className="tdot"/><div className="tdot"/><div className="tdot"/></>:<><Ic n="sparkle" s={12} c="var(--t2)"/>Generar rutina</>}
+          <div className="col"><span style={{fontWeight:600,fontSize:13}}>{equip}</span><span style={{fontSize:11,color:"var(--t3)"}}>{profile?.days||4}d/sem · {profile?.experience||"Intermedio"}</span></div>
+          <button className="btn btng" style={{padding:"7px 13px",fontSize:12,borderRadius:999}} onClick={genRoutine} disabled={genLoad}>
+            {genLoad?<><div className="tdot"/><div className="tdot"/><div className="tdot"/></>:<><Ic n="sparkle" s={12} c="var(--t2)"/>Generar rutina</>}
           </button>
         </div>
       </div>
-
-      {/* TODAY */}
-      <div className="card-accent" style={{marginBottom:14}}>
+      <div className="card-accent">
         <div className="badge" style={{background:"rgba(255,255,255,.22)",color:"rgba(255,255,255,.95)",marginBottom:8}}><Ic n="calendar" s={9} c="white" w={2}/>HOY</div>
         <div style={{fontSize:22,fontWeight:800,color:"white",marginBottom:3}}>Empuje A</div>
-        <div style={{fontSize:13,color:"rgba(255,255,255,.72)",marginBottom:12}}>6 ejercicios · ~45 min estimados</div>
-        <div className="row" style={{gap:6,marginBottom:14,flexWrap:"wrap"}}>
-          {["Pecho","Hombros","Tríceps"].map(g=><div key={g} style={{padding:"3px 10px",borderRadius:999,background:"rgba(255,255,255,.2)",fontSize:12,fontWeight:700,color:"rgba(255,255,255,.95)"}}>{g}</div>)}
-        </div>
+        <div style={{fontSize:13,color:"rgba(255,255,255,.72)",marginBottom:12}}>6 ejercicios · ~45 min</div>
         <button className="btn btnw" style={{width:"100%",padding:"13px",borderRadius:14}} onClick={()=>setView("live")}><Ic n="bolt" s={15} c="white" w={2}/>Comenzar sesión</button>
       </div>
-
-      {/* PHYSICAL ANALYSIS CTA */}
-      <div className="wcard" style={{padding:16,marginBottom:12}}>
-        <div className="row" style={{marginBottom:10}}>
-          <div style={{width:38,height:38,borderRadius:11,background:"rgba(175,82,222,.1)",display:"flex",alignItems:"center",justifyContent:"center"}}>
-            <Ic n="photo" s={18} c="var(--purple)"/>
-          </div>
-          <div className="col" style={{flex:1}}>
-            <span style={{fontWeight:700,fontSize:14}}>Análisis de físico con IA</span>
-            <span style={{fontSize:12,color:"var(--t3)"}}>Foto actual + foto objetivo → viabilidad y tiempo</span>
-          </div>
-        </div>
-        <div style={{display:"flex",gap:9}}>
-          <div className="upload-zone" style={{flex:1,padding:"16px 10px"}}>
-            <Ic n="camera" s={20} c="var(--t3)"/>
-            <span style={{fontSize:11,color:"var(--t3)",textAlign:"center"}}>Tu físico actual</span>
-          </div>
-          <div style={{display:"flex",alignItems:"center",color:"var(--t3)",fontSize:16,fontWeight:300}}>→</div>
-          <div className="upload-zone" style={{flex:1,padding:"16px 10px"}}>
-            <Ic n="star" s={20} c="var(--purple)"/>
-            <span style={{fontSize:11,color:"var(--t3)",textAlign:"center"}}>Físico objetivo</span>
-          </div>
-        </div>
-        <button className="btn" style={{width:"100%",marginTop:12,background:"rgba(175,82,222,.1)",border:"1px solid rgba(175,82,222,.25)",color:"var(--purple)",padding:"12px",borderRadius:14,fontWeight:700,fontSize:13}} onClick={analyzePhysical} disabled={physLoading}>
-          {physLoading?<><div className="tdot"/><div className="tdot"/><div className="tdot"/></>:<><Ic n="sparkle" s={14} c="var(--purple)"/>Analizar con IA</>}
-        </button>
-      </div>
-
-      {/* PLAN BLOCKS */}
-      <div className="sh"><span style={{fontSize:17,fontWeight:700,letterSpacing:-.3}}>Plan por hitos</span></div>
-      {blocks.map((b,i)=>(
+      <div className="sh"><span style={{fontSize:17,fontWeight:700}}>Plan por hitos</span></div>
+      {BLOCKS.map((b,i)=>(
         <div key={i} className={`milestone-block${b.status==="current"?" current":b.status==="done"?" done":""}`}>
-          <div className="row" style={{marginBottom:8}}>
-            <div style={{width:28,height:28,borderRadius:8,background:b.status==="current"?"rgba(255,107,0,.12)":b.status==="done"?"rgba(52,199,89,.1)":"rgba(0,0,0,.05)",display:"flex",alignItems:"center",justifyContent:"center"}}>
-              <span style={{fontSize:12,fontWeight:900,color:b.status==="current"?"var(--accent)":b.status==="done"?"var(--green)":"var(--t3)"}}>{i+1}</span>
-            </div>
-            <div className="col" style={{flex:1}}>
-              <span style={{fontWeight:700,fontSize:14}}>{b.n}</span>
-              <span style={{fontSize:12,color:"var(--t3)"}}>{b.w}</span>
-            </div>
-            {b.status==="current" && <div className="badge ba">Activo</div>}
-            {b.status==="done" && <div className="badge bg">Completado</div>}
+          <div className="row" style={{marginBottom:b.status==="current"?8:0}}>
+            <div style={{width:28,height:28,borderRadius:8,background:b.status==="current"?"rgba(255,107,0,.12)":"rgba(0,0,0,.05)",display:"flex",alignItems:"center",justifyContent:"center"}}><span style={{fontSize:12,fontWeight:900,color:b.status==="current"?"var(--accent)":"var(--t3)"}}>{i+1}</span></div>
+            <div className="col" style={{flex:1}}><span style={{fontWeight:700,fontSize:14}}>{b.n}</span><span style={{fontSize:12,color:"var(--t3)"}}>{b.w}</span></div>
+            {b.status==="current"&&<div className="badge ba">Activo</div>}
           </div>
-          {b.status==="current" && <><div className="pbar" style={{marginBottom:6}}><div className="pfill" style={{width:`${b.pct}%`,background:"var(--accent)"}}/></div><span style={{fontSize:11,color:"var(--t3)"}}>{b.pct}% · {b.f}</span></>}
-          {b.status!=="current" && <span style={{fontSize:12,color:"var(--t3)"}}>{b.f}</span>}
+          {b.status==="current"&&<><div className="pbar"><div className="pfill" style={{width:`${b.pct}%`,background:"var(--accent)"}}/></div><span style={{fontSize:11,color:"var(--t3)",marginTop:6,display:"block"}}>{b.pct}% · {b.f}</span></>}
+          {b.status!=="current"&&<span style={{fontSize:12,color:"var(--t3)"}}>{b.f}</span>}
         </div>
       ))}
-
-      {/* CHAT WITH COACH */}
-      <div className="sh" style={{marginTop:4}}><span style={{fontSize:17,fontWeight:700,letterSpacing:-.3}}>Coach IA</span></div>
+      <div className="sh"><span style={{fontSize:17,fontWeight:700}}>Coach IA</span></div>
       <div className="wcard" style={{padding:0,overflow:"hidden"}}>
-        <div style={{padding:"12px 16px",maxHeight:220,overflowY:"auto",scrollbarWidth:"none"}}>
-          {chatMsgs.map((m,i)=>(
-            <div key={i} style={{display:"flex",flexDirection:"column",alignItems:m.role==="ai"?"flex-start":"flex-end",marginBottom:8}}>
-              <div className={m.role==="ai"?"chat-ai":"chat-user"}>
-                <p style={{fontSize:13,lineHeight:1.6,color:m.role==="ai"?"var(--t1)":"white"}}>{m.text}</p>
-              </div>
-            </div>
-          ))}
-          {chatLoad && <div className="chat-ai" style={{display:"inline-flex",gap:5,padding:"12px 14px"}}><div className="tdot"/><div className="tdot"/><div className="tdot"/></div>}
+        <div style={{padding:"12px 16px",maxHeight:200,overflowY:"auto",scrollbarWidth:"none"}}>
+          {chatMsgs.map((m,i)=><div key={i} className="msg-in" style={{display:"flex",flexDirection:"column",alignItems:m.role==="ai"?"flex-start":"flex-end",marginBottom:8}}>
+            <div className={m.role==="ai"?"chat-ai":"chat-user"}><p style={{fontSize:13,lineHeight:1.6,color:m.role==="ai"?"var(--t1)":"white"}}>{m.text}</p></div>
+          </div>)}
+          {chatLoad&&<div className="chat-ai" style={{display:"inline-flex",padding:"12px 14px",gap:5}}><div className="tdot"/><div className="tdot"/><div className="tdot"/></div>}
         </div>
         <div style={{borderTop:"1px solid rgba(0,0,0,.06)",padding:"10px 12px",display:"flex",gap:8}}>
           <input className="inp" style={{flex:1,padding:"10px 13px",borderRadius:999,fontSize:14}} placeholder="Pregunta al coach..." value={chatInput} onChange={e=>setChatInput(e.target.value)} onKeyDown={e=>e.key==="Enter"&&sendChat(chatInput)}/>
@@ -818,231 +574,125 @@ Incluye: nombre de la sesión, ejercicios con series×reps y RPE, notas de progr
           </button>
         </div>
       </div>
-
-      {/* METRICS */}
-      <div className="sh" style={{marginTop:4}}><span style={{fontSize:17,fontWeight:700,letterSpacing:-.3}}>Métricas</span></div>
-      <div className="wcard" style={{padding:"4px 0"}}>
-        {[{l:"Racha actual",v:"7 días",c:"var(--accent)",sub:"Tu mejor marca"},{l:"Volumen semanal",v:"12.4 ton",c:"var(--blue)",sub:"↑ 8% vs semana anterior"},{l:"Entrenos este mes",v:"18/20",c:"var(--green)",sub:"90% del objetivo"}].map((m,i)=>(
-          <div key={m.l} className="lrow">
-            <div style={{width:8,height:8,borderRadius:999,background:m.c,flexShrink:0}}/>
-            <div className="col" style={{flex:1}}>
-              <span style={{fontWeight:600,fontSize:14}}>{m.l}</span>
-              <span style={{fontSize:12,color:"var(--t3)"}}>{m.sub}</span>
-            </div>
-            <span style={{fontWeight:800,fontSize:15,color:m.c}}>{m.v}</span>
-          </div>
-        ))}
-      </div>
       <div style={{height:8}}/>
     </div>
   </>;
 }
 
 // ─── NUTRITION TAB ────────────────────────────────────────────────────────────
-function NutritionTab({ profile, restrictedFoods }) {
-  const [view, setView] = useState("today");
-  const [photoLoading, setPhotoLoading] = useState(false);
-  const [mealAnalysis, setMealAnalysis] = useState(null);
-  const [chatInput, setChatInput] = useState("");
-  const [chatMsgs, setChatMsgs] = useState([{role:"ai",text:"Puedo ayudarte a diseñar tu dieta, calcular calorías de una foto o ajustar las comidas del día. ¿Por dónde empezamos?"}]);
-  const [chatLoad, setChatLoad] = useState(false);
-  const [dietPlan, setDietPlan] = useState(null);
-  const [dietLoading, setDietLoading] = useState(false);
-  const [dietStyle, setDietStyle] = useState("balanced");
-  const [consumed, setConsumed] = useState({ kcal:1240, protein:95, carbs:142, fat:38 });
+function NutritionTab({profile,restrictedFoods}){
+  const[view,setView]=useState("today");
+  const[chatMsgs,setChatMsgs]=useState([{role:"ai",text:"Puedo calcular calorías de una comida, ajustar tu nutrición o generar un plan completo."}]);
+  const[chatInput,setChatInput]=useState("");
+  const[chatLoad,setChatLoad]=useState(false);
+  const[dietPlan,setDietPlan]=useState(null);
+  const[dietLoad,setDietLoad]=useState(false);
+  const[dietStyle,setDietStyle]=useState("balanced");
+  const totalKcal=profile?Math.round((profile.sex==="Mujer"?1600:1900)+(profile.goal==="gain"?300:profile.goal==="lose"?-400:0)):2100;
+  const[consumed,setConsumed]=useState({kcal:1240,protein:95,carbs:142,fat:38});
 
-  const totalKcal = profile ? Math.round((profile.sex==="Mujer"?1600:1900) + (profile.goal==="gain"?300:profile.goal==="lose"?-400:0)) : 2100;
-  const remaining = { kcal: totalKcal - consumed.kcal, protein: 160 - consumed.protein, carbs: 230 - consumed.carbs, fat: 70 - consumed.fat };
-
-  const analyzePhoto = async () => {
-    setPhotoLoading(true);
-    const result = await callAI("calcula calorías foto comida");
-    try {
-      const p = JSON.parse(result);
-      setMealAnalysis(p);
-      setConsumed(prev=>({kcal:prev.kcal+p.totalKcal,protein:prev.protein+p.protein,carbs:prev.carbs+p.carbs,fat:prev.fat+p.fat}));
-    } catch { setMealAnalysis(null); }
-    setPhotoLoading(false);
+  const genDiet=async()=>{
+    setDietLoad(true);
+    const styles={balanced:"equilibrada y variada",strict:"muy estricta en macros",flexible:"flexible con opciones",gourmet:"gastronómica y saludable"};
+    const r=await callAI(`Dieta ${styles[dietStyle]} para ${profile?.goal||"recomposición"}, ${totalKcal}kcal. Excluye: ${restrictedFoods?.join(",")||"ninguno"}. Incluye 5 días con desayuno, comida, cena y snack.`,"Nutricionista deportivo. Responde en español.");
+    setDietPlan(r);setDietLoad(false);
+  };
+  const sendChat=async(t)=>{
+    if(!t.trim())return;
+    setChatMsgs(p=>[...p,{role:"user",text:t}]);setChatInput("");setChatLoad(true);
+    const r=await callAI(t,`Nutricionista. ${totalKcal}kcal objetivo. Consumido:${consumed.kcal}kcal. Restringidos:${restrictedFoods?.join(",")}. Español.`);
+    setChatMsgs(p=>[...p,{role:"ai",text:r}]);setChatLoad(false);
   };
 
-  const generateDiet = async () => {
-    setDietLoading(true);
-    const sys = `Eres nutricionista deportivo experto. Genera planes de dieta detallados, variados y realistas. Responde en español.`;
-    const styleLabel = {balanced:"equilibrada y variada",strict:"muy estricta y precisa en macros",flexible:"flexible con opciones",gourmet:"con opciones gastronómicas saludables"};
-    const prompt = `Diseña un plan nutricional semanal para:
-- Objetivo: ${profile?.goal||"recomposición"}
-- Peso: ${profile?.weight}kg, Altura: ${profile?.height}cm, Edad: ${profile?.age}
-- Calorías diarias: ${totalKcal} kcal
-- Distribución: 160g prot / 230g carbos / 70g grasas
-- Tipo de dieta: ${profile?.diet||"omnívora"}
-- Alergias: ${profile?.allergies?.join(", ")||"ninguna"}
-- Alimentos RESTRINGIDOS (digestivos): ${restrictedFoods?.join(", ")||"ninguno"}
-- Estilo: ${styleLabel[dietStyle]}
-
-Incluye 4 semanas tipo, desayuno, almuerzo, cena y snack para cada día. Especifica macros estimados por comida.`;
-    const result = await callAI(prompt, sys);
-    setDietPlan(result);
-    setDietLoading(false);
-  };
-
-  const sendChat = async (text) => {
-    if(!text.trim()) return;
-    const msgs = [...chatMsgs, {role:"user",text}];
-    setChatMsgs(msgs); setChatInput(""); setChatLoad(true);
-    const sys = `Eres nutricionista. Calorías objetivo: ${totalKcal}. Consumido hoy: ${consumed.kcal}kcal / ${consumed.protein}g prot. Alimentos restringidos: ${restrictedFoods?.join(",")||"ninguno"}. Sé directo y útil.`;
-    const reply = await callAI(text, sys);
-    setChatMsgs(p=>[...p,{role:"ai",text:reply}]); setChatLoad(false);
-  };
-
-  return <>
-    <div className="ph">
-      <div style={{fontSize:22,fontWeight:800,letterSpacing:-.5}}>Nutrición</div>
-      <div className="row" style={{gap:8}}>
-        <div className="ibt" onClick={analyzePhoto}><Ic n="camera" s={17} c="var(--t2)"/></div>
-        <div className="ibt"><Ic n="scan" s={17} c="var(--t2)"/></div>
-      </div>
-    </div>
+  return<>
+    <div className="ph"><div style={{fontSize:22,fontWeight:800,letterSpacing:-.5}}>Nutrición</div></div>
     <div className="pc">
-      <div className="seg" style={{marginBottom:14}}>
+      <div className="seg">
         {[["today","Hoy"],["plan","Plan"],["diet","Dieta IA"],["chat","Ajustar"]].map(([k,l])=>(
           <div key={k} className={`segi${view===k?" act":""}`} onClick={()=>setView(k)}>{l}</div>
         ))}
       </div>
-
-      {/* TODAY */}
-      {view==="today" && <>
+      {view==="today"&&<>
         <div className="wcard" style={{padding:18,marginBottom:12}}>
           <div className="row" style={{gap:18}}>
             <Ring value={consumed.kcal} max={totalKcal} size={96} stroke={8} color="var(--accent)">
               <div style={{textAlign:"center"}}><div style={{fontSize:18,fontWeight:900,letterSpacing:-.5}}>{consumed.kcal}</div><div style={{fontSize:9,color:"var(--t3)",fontWeight:700}}>KCAL</div></div>
             </Ring>
             <div style={{flex:1}}>
-              {[{n:"Proteína",v:consumed.protein,max:160,c:"var(--blue)",u:"g"},{n:"Carbos",v:consumed.carbs,max:230,c:"var(--yellow)",u:"g"},{n:"Grasas",v:consumed.fat,max:70,c:"var(--pink)",u:"g"}].map(m=>(
+              {[{n:"Proteína",v:consumed.protein,max:160,c:"var(--blue)"},{n:"Carbos",v:consumed.carbs,max:230,c:"var(--yellow)"},{n:"Grasas",v:consumed.fat,max:70,c:"var(--pink)"}].map(m=>(
                 <div key={m.n} style={{marginBottom:9}}>
-                  <div className="row" style={{justifyContent:"space-between",marginBottom:4}}>
-                    <span style={{fontSize:12,fontWeight:600,color:"var(--t2)"}}>{m.n}</span>
-                    <span style={{fontSize:12,fontWeight:700}}>{m.v}<span style={{color:"var(--t3)",fontWeight:500}}>/{m.max}{m.u}</span></span>
-                  </div>
+                  <div className="row" style={{justifyContent:"space-between",marginBottom:4}}><span style={{fontSize:12,fontWeight:600,color:"var(--t2)"}}>{m.n}</span><span style={{fontSize:12,fontWeight:700}}>{m.v}<span style={{color:"var(--t3)",fontWeight:500}}>/{m.max}g</span></span></div>
                   <div className="pbar"><div className="pfill" style={{width:`${Math.min(m.v/m.max*100,100)}%`,background:m.c}}/></div>
                 </div>
               ))}
             </div>
           </div>
-          {remaining.kcal > 0 && <div style={{marginTop:12,padding:"9px 13px",borderRadius:12,background:"rgba(255,107,0,.06)",border:"1px solid rgba(255,107,0,.12)"}}>
-            <span style={{fontSize:13,color:"var(--accent)",fontWeight:600}}>Faltan {remaining.kcal} kcal · {remaining.protein}g prot para completar el día</span>
-          </div>}
         </div>
-
-        {/* PHOTO ANALYZER */}
-        <div className="wcard" style={{padding:16,marginBottom:12}}>
-          <div style={{fontWeight:700,marginBottom:10,fontSize:15}}>Fotografía tu comida</div>
-          <p style={{fontSize:13,color:"var(--t2)",marginBottom:12,lineHeight:1.55}}>Haz una foto y la IA recalcula automáticamente las calorías restantes del día.</p>
-          <button className="btn btnp" style={{width:"100%",padding:"13px"}} onClick={analyzePhoto} disabled={photoLoading}>
-            {photoLoading?<><div className="tdot"/><div className="tdot"/><div className="tdot"/></>:<><Ic n="camera" s={15} c="white"/>Analizar foto de comida</>}
-          </button>
-          {mealAnalysis && <div style={{marginTop:12,padding:"12px",borderRadius:14,background:"rgba(52,199,89,.07)",border:"1px solid rgba(52,199,89,.18)"}}>
-            <div style={{fontWeight:700,marginBottom:6}}>{mealAnalysis.totalKcal} kcal detectadas</div>
-            {mealAnalysis.items?.map(it=><div key={it.name} className="row" style={{justifyContent:"space-between",padding:"4px 0",borderBottom:"1px solid rgba(0,0,0,.05)"}}>
-              <span style={{fontSize:13,color:"var(--t2)"}}>{it.name} <span style={{color:"var(--t4)"}}>{it.portion}</span></span>
-              <span style={{fontSize:13,fontWeight:700}}>{it.kcal} kcal</span>
-            </div>)}
-            <div style={{marginTop:8,fontSize:13,color:"var(--green)",fontWeight:600}}>{mealAnalysis.suggestion}</div>
-          </div>}
-        </div>
-
-        {/* MEALS */}
-        <div className="wcard">
-          {[{n:"Desayuno",t:"08:30",items:["Avena 80g","Plátano","Leche"],k:380,p:14},{n:"Comida",t:"14:00",items:["Pollo 200g","Arroz 100g","Ensalada"],k:650,p:52}].map((meal,i)=>(
-            <div key={meal.n} style={{padding:"14px 16px",borderBottom:i===0?"1px solid var(--border)":"none"}}>
-              <div className="row" style={{justifyContent:"space-between",marginBottom:7}}>
-                <div className="row" style={{gap:10}}>
-                  <div style={{width:34,height:34,borderRadius:10,background:"rgba(255,107,0,.08)",display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n="leaf" s={15} c="var(--accent)"/></div>
-                  <div className="col"><span style={{fontWeight:700,fontSize:14}}>{meal.n}</span><span style={{fontSize:12,color:"var(--t3)"}}>{meal.t}</span></div>
-                </div>
-                <div style={{textAlign:"right"}}><div style={{fontWeight:800,fontSize:14}}>{meal.k} kcal</div><div style={{fontSize:12,color:"var(--blue)",fontWeight:600}}>{meal.p}g prot</div></div>
-              </div>
-              <div style={{display:"flex",flexWrap:"wrap",gap:5}}>
-                {meal.items.map(it=><div key={it} style={{padding:"3px 8px",borderRadius:6,background:"rgba(0,0,0,.05)",fontSize:12,color:"var(--t2)"}}>{it}</div>)}
-              </div>
+        {[{n:"Desayuno",t:"08:30",k:380,done:true},{n:"Comida",t:"14:00",k:650,done:true},{n:"Cena",t:"21:00",k:null,done:false}].length&&<div className="wcard">
+          {[{n:"Desayuno",t:"08:30",k:380,done:true},{n:"Comida",t:"14:00",k:650,done:true},{n:"Cena",t:"21:00",k:null,done:false}].map((meal,i)=>(
+            <div key={meal.n} className="lrow">
+              <div style={{width:36,height:36,borderRadius:10,background:meal.done?"rgba(255,107,0,.08)":"rgba(0,0,0,.04)",display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n="leaf" s={16} c={meal.done?"var(--accent)":"var(--t4)"}/></div>
+              <div className="col" style={{flex:1}}><span style={{fontWeight:600,fontSize:14}}>{meal.n}</span><span style={{fontSize:12,color:"var(--t3)"}}>{meal.t}</span></div>
+              {meal.done?<span style={{fontWeight:700,fontSize:14}}>{meal.k}<span style={{fontSize:11,color:"var(--t3)",fontWeight:500}}> kcal</span></span>:<div className="badge by">Pendiente</div>}
             </div>
           ))}
-        </div>
+        </div>}
       </>}
-
-      {/* PLAN */}
-      {view==="plan" && <>
-        <div className="card-accent" style={{marginBottom:14}}>
-          <div style={{fontSize:12,color:"rgba(255,255,255,.72)",marginBottom:3}}>Plan activo</div>
-          <div style={{fontSize:21,fontWeight:800,color:"white",marginBottom:10,letterSpacing:-.4}}>Mediterránea<br/>Alta en Proteína</div>
-          <div className="row" style={{justifyContent:"space-around"}}>
-            {[[`${totalKcal}`,"kcal/día"],["160g","proteína"],["230g","carbos"],["70g","grasas"]].map(([val,u])=>(
-              <div key={u} style={{textAlign:"center"}}>
-                <div style={{fontSize:16,fontWeight:800,color:"white"}}>{val}</div>
-                <div style={{fontSize:10,color:"rgba(255,255,255,.62)"}}>{u}</div>
-              </div>
+      {view==="plan"&&<>
+        <div className="card-accent">
+          <div style={{fontSize:20,fontWeight:800,color:"white",marginBottom:10}}>Mediterránea<br/>Alta proteína</div>
+          <div style={{display:"flex",justifyContent:"space-around"}}>
+            {[[`${totalKcal}`,"kcal"],["160g","prot"],["230g","carbos"],["70g","grasas"]].map(([v,u])=>(
+              <div key={u} style={{textAlign:"center"}}><div style={{fontSize:16,fontWeight:800,color:"white"}}>{v}</div><div style={{fontSize:10,color:"rgba(255,255,255,.65)"}}>{u}</div></div>
             ))}
           </div>
         </div>
-        {["Lunes","Martes","Miércoles","Jueves","Viernes"].map((day)=>(
-          <div key={day} className="wcard" style={{padding:"14px 16px",marginBottom:10}}>
+        {["Lunes","Martes","Miércoles","Jueves","Viernes"].map(day=>(
+          <div key={day} className="wcard" style={{padding:"14px 16px"}}>
             <div style={{fontWeight:800,fontSize:15,marginBottom:10}}>{day}</div>
-            {[{m:"Desayuno",d:"Tortilla 3 claras + tostada integral + café solo"},{m:"Almuerzo",d:"Merluza 200g + patata cocida 150g + ensalada verde"},{m:"Cena",d:"Pechuga 200g + verduras al vapor + yogur natural"},{m:"Snack",d:"Fruta de temporada + 30g frutos secos"}].map(x=>(
+            {[{m:"Desayuno",d:"Tortilla 3 claras + tostada integral + café"},{m:"Comida",d:"Merluza 200g + patata cocida + ensalada"},{m:"Cena",d:"Pechuga 200g + verduras vapor"},{m:"Snack",d:"Fruta + 30g frutos secos"}].map(x=>(
               <div key={x.m} className="row" style={{padding:"6px 0",borderBottom:"1px solid rgba(0,0,0,.05)",gap:9}}>
-                <span style={{fontSize:11,fontWeight:700,color:"var(--accent)",width:68,flexShrink:0}}>{x.m}</span>
+                <span style={{fontSize:11,fontWeight:700,color:"var(--accent)",width:65,flexShrink:0}}>{x.m}</span>
                 <span style={{fontSize:13,color:"var(--t2)",flex:1,lineHeight:1.4}}>{x.d}</span>
               </div>
             ))}
           </div>
         ))}
       </>}
-
-      {/* DIET IA */}
-      {view==="diet" && <>
+      {view==="diet"&&<>
         <div className="wcard" style={{padding:16,marginBottom:12}}>
           <div style={{fontWeight:700,marginBottom:10,fontSize:15}}>Estilo de dieta</div>
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:14}}>
-            {[{v:"balanced",l:"Equilibrada",d:"Variada y sostenible"},{v:"strict",l:"Estricta",d:"Macros precisos"},{v:"flexible",l:"Flexible",d:"Con opciones libres"},{v:"gourmet",l:"Gourmet",d:"Recetas saludables elegantes"}].map(o=>(
-              <div key={o.v} className={`pill${dietStyle===o.v?" sel":""}`} style={{display:"flex",flexDirection:"column",gap:2,padding:"12px"}} onClick={()=>setDietStyle(o.v)}>
-                <span style={{fontWeight:700}}>{o.l}</span>
-                <span style={{fontSize:11,color:"var(--t3)"}}>{o.d}</span>
-              </div>
+            {[{v:"balanced",l:"Equilibrada"},{v:"strict",l:"Estricta"},{v:"flexible",l:"Flexible"},{v:"gourmet",l:"Gourmet"}].map(o=>(
+              <div key={o.v} className={`pill${dietStyle===o.v?" sel":""}`} onClick={()=>setDietStyle(o.v)}>{o.l}</div>
             ))}
           </div>
-          {restrictedFoods?.length>0 && <div style={{padding:"10px 12px",borderRadius:12,background:"rgba(255,45,85,.06)",border:"1px solid rgba(255,45,85,.15)",marginBottom:12}}>
-            <span style={{fontSize:12,color:"var(--pink)",fontWeight:600}}>🚫 Se excluirán automáticamente: {restrictedFoods.slice(0,4).join(", ")}{restrictedFoods.length>4?` +${restrictedFoods.length-4} más`:""}</span>
+          {restrictedFoods?.length>0&&<div style={{padding:"10px 12px",borderRadius:12,background:"rgba(255,45,85,.06)",border:"1px solid rgba(255,45,85,.15)",marginBottom:12}}>
+            <span style={{fontSize:12,color:"var(--pink)",fontWeight:600}}>🚫 Se excluyen: {restrictedFoods.slice(0,4).join(", ")}{restrictedFoods.length>4?` +${restrictedFoods.length-4}`:""}</span>
           </div>}
-          <button className="btn btnp" style={{width:"100%",padding:"14px"}} onClick={generateDiet} disabled={dietLoading}>
-            {dietLoading?<><div className="tdot"/><div className="tdot"/><div className="tdot"/></>:<><Ic n="sparkle" s={16} c="white"/>Generar dieta personalizada</>}
+          <button className="btn btnp" style={{width:"100%",padding:14}} onClick={genDiet} disabled={dietLoad}>
+            {dietLoad?<><div className="tdot"/><div className="tdot"/><div className="tdot"/></>:<><Ic n="sparkle" s={16} c="white"/>Generar dieta</>}
           </button>
         </div>
-        {dietPlan && <div className="wcard" style={{padding:16}}>
-          <pre style={{fontSize:13,lineHeight:1.75,color:"var(--t1)",whiteSpace:"pre-wrap",fontFamily:"var(--font)"}}>{dietPlan}</pre>
-        </div>}
+        {dietPlan&&<div className="wcard" style={{padding:16}}><pre style={{fontSize:13,lineHeight:1.75,color:"var(--t1)",whiteSpace:"pre-wrap",fontFamily:"inherit"}}>{dietPlan}</pre></div>}
       </>}
-
-      {/* ADJUST / CHAT */}
-      {view==="chat" && <>
-        <div style={{padding:"8px 0 4px",color:"var(--t2)",fontSize:13,fontWeight:500,marginBottom:8}}>Ajusta tu nutrición del día en tiempo real</div>
+      {view==="chat"&&<>
         <div className="wcard" style={{padding:0,overflow:"hidden",marginBottom:12}}>
-          <div style={{padding:"12px 16px",maxHeight:280,overflowY:"auto",scrollbarWidth:"none"}}>
-            {chatMsgs.map((m,i)=>(
-              <div key={i} className="msg-in" style={{display:"flex",flexDirection:"column",alignItems:m.role==="ai"?"flex-start":"flex-end",marginBottom:8}}>
-                <div className={m.role==="ai"?"chat-ai":"chat-user"}>
-                  <p style={{fontSize:14,lineHeight:1.6,color:m.role==="ai"?"var(--t1)":"white"}}>{m.text}</p>
-                </div>
-              </div>
-            ))}
-            {chatLoad && <div className="chat-ai" style={{display:"inline-flex",gap:5,padding:"12px 14px"}}><div className="tdot"/><div className="tdot"/><div className="tdot"/></div>}
+          <div style={{padding:"12px 16px",maxHeight:300,overflowY:"auto",scrollbarWidth:"none"}}>
+            {chatMsgs.map((m,i)=><div key={i} className="msg-in" style={{display:"flex",flexDirection:"column",alignItems:m.role==="ai"?"flex-start":"flex-end",marginBottom:8}}>
+              <div className={m.role==="ai"?"chat-ai":"chat-user"}><p style={{fontSize:14,lineHeight:1.6,color:m.role==="ai"?"var(--t1)":"white"}}>{m.text}</p></div>
+            </div>)}
+            {chatLoad&&<div className="chat-ai" style={{display:"inline-flex",padding:"12px 14px",gap:5}}><div className="tdot"/><div className="tdot"/><div className="tdot"/></div>}
           </div>
           <div style={{borderTop:"1px solid rgba(0,0,0,.06)",padding:"10px 12px",display:"flex",gap:8}}>
-            <input className="inp" style={{flex:1,padding:"10px 13px",borderRadius:999,fontSize:14}} placeholder="Ej: comí pizza en la comida, ¿qué ceno?" value={chatInput} onChange={e=>setChatInput(e.target.value)} onKeyDown={e=>e.key==="Enter"&&sendChat(chatInput)}/>
+            <input className="inp" style={{flex:1,padding:"10px 13px",borderRadius:999,fontSize:14}} placeholder="¿Qué como esta noche?" value={chatInput} onChange={e=>setChatInput(e.target.value)} onKeyDown={e=>e.key==="Enter"&&sendChat(chatInput)}/>
             <button className="ibt" style={{background:chatInput.trim()?"var(--accent)":"rgba(0,0,0,.05)",border:"none"}} onClick={()=>sendChat(chatInput)} disabled={!chatInput.trim()||chatLoad}>
               <Ic n="send" s={14} c={chatInput.trim()?"white":"var(--t4)"} w={1.8}/>
             </button>
           </div>
         </div>
         <div style={{display:"flex",flexWrap:"wrap",gap:7}}>
-          {["Comí fuera al mediodía","Desayuno muy copioso","Salté la cena","¿Qué ceno con lo que queda?","Ajusta mis macros restantes"].map(s=>(
+          {["Comí fuera al mediodía","Desayuno copioso","¿Qué ceno con lo que queda?","Ajusta mis macros"].map(s=>(
             <button key={s} style={{padding:"8px 12px",borderRadius:999,border:"1.5px solid rgba(0,0,0,.09)",background:"rgba(255,255,255,.8)",fontSize:13,fontWeight:500,color:"var(--t2)",cursor:"pointer"}} onClick={()=>sendChat(s)}>{s}</button>
           ))}
         </div>
@@ -1053,289 +703,231 @@ Incluye 4 semanas tipo, desayuno, almuerzo, cena y snack para cada día. Especif
 }
 
 // ─── GUT HEALTH TAB ───────────────────────────────────────────────────────────
-const GUT_RESTRICTED_DEFAULT = ["Cebolla","Ajo","Trigo","Lactosa","Legumbres","Sorbitol","Fructosa alta"];
-const GUT_OK_DEFAULT = ["Arroz","Pollo","Zanahoria","Calabacín","Plátano maduro","Patata","Aceite oliva","Huevo","Pavo","Avena moderada"];
-const CHECKIN_QS = [
-  {id:"pain",label:"¿Tienes dolor o molestia abdominal?",type:"scale",low:"Sin dolor",high:"Dolor intenso"},
-  {id:"bloating",label:"¿Notas hinchazón o distensión?",type:"scale",low:"Sin hinchazón",high:"Muy hinchada"},
-  {id:"energy",label:"¿Cómo está tu energía esta mañana?",type:"mood"},
+const GUT_R_DEF=["Cebolla","Ajo","Trigo","Lactosa","Legumbres","Sorbitol","Fructosa alta"];
+const GUT_OK_DEF=["Arroz","Pollo","Zanahoria","Calabacín","Plátano maduro","Patata","Aceite oliva","Huevo","Pavo"];
+const CHECKIN_QS=[
+  {id:"pain",label:"¿Tienes dolor abdominal?",type:"scale",low:"Sin dolor",high:"Intenso"},
+  {id:"bloating",label:"¿Notas hinchazón?",type:"scale",low:"Sin hinchazón",high:"Mucha"},
+  {id:"energy",label:"¿Cómo está tu energía?",type:"mood"},
   {id:"sleep",label:"¿Has dormido bien?",type:"yesno"},
   {id:"bowel",label:"¿Has podido ir al baño?",type:"yesno"},
 ];
 
-function GutHealthTab({ onRestrictedChange }) {
-  const [view, setView] = useState("home");
-  const [msgs, setMsgs] = useState([{role:"ai",text:"Sistema listo. Puedes contarme cómo te encuentras, preguntar si puedes tomar un alimento concreto, o pedir un menú adaptado a tu estado de hoy."}]);
-  const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [checkinDone, setCheckinDone] = useState(false);
-  const [checkin, setCheckin] = useState({});
-  const [cStep, setCStep] = useState(0);
-  const [restricted, setRestricted] = useState(GUT_RESTRICTED_DEFAULT);
-  const [okFoods, setOkFoods] = useState(GUT_OK_DEFAULT);
-  const [newR, setNewR] = useState(""), [newO, setNewO] = useState("");
-  const [scanFood, setScanFood] = useState(""), [scanResult, setScanResult] = useState(null), [scanning, setScanning] = useState(false);
-  const endRef = useRef(null);
+function GutHealthTab({onRestrictedChange}){
+  const[view,setView]=useState("home");
+  const[msgs,setMsgs]=useState([{role:"ai",text:"Sistema listo. Cuéntame cómo estás, pregunta si puedes tomar algo, o pide un menú adaptado."}]);
+  const[input,setInput]=useState("");
+  const[loading,setLoading]=useState(false);
+  const[checkinDone,setCheckinDone]=useState(LS.get("checkin_done",false));
+  const[checkin,setCheckin]=useState({});
+  const[cStep,setCStep]=useState(0);
+  const[restricted,setRestricted]=useState(()=>LS.get("gut_restricted",GUT_R_DEF));
+  const[okFoods,setOkFoods]=useState(()=>LS.get("gut_ok",GUT_OK_DEF));
+  const[newR,setNewR]=useState(""),[ newO,setNewO]=useState("");
+  const[scanFood,setScanFood]=useState(""),[ scanResult,setScanResult]=useState(null),[scanning,setScanning]=useState(false);
+  const[diaryView,setDiaryView]=useState(false);
+  const[diary]=useState(()=>LS.get("gut_diary",[]));
+  const endRef=useRef(null);
 
-  useEffect(()=>{ if(endRef.current) endRef.current.scrollIntoView({behavior:"smooth"}); },[msgs,loading]);
-  useEffect(()=>{ onRestrictedChange?.(restricted); },[restricted]);
+  useEffect(()=>{if(endRef.current)endRef.current.scrollIntoView({behavior:"smooth"});},[msgs,loading]);
+  useEffect(()=>{onRestrictedChange?.(restricted);LS.set("gut_restricted",restricted);},[restricted]);
+  useEffect(()=>{LS.set("gut_ok",okFoods);},[okFoods]);
 
-  const sys = () => `Eres un asistente de salud digestiva. Habla de forma directa y profesional.
-Alimentos PROBLEMÁTICOS para esta usuaria: ${restricted.join(", ")}.
-Alimentos SEGUROS: ${okFoods.join(", ")}.
-Responde siempre en español. Máximo 2–3 párrafos concisos.`;
-
-  const send = async (text) => {
-    if(!text.trim()) return;
-    const history = [...msgs, {role:"user",text}];
-    setMsgs(history); setInput(""); setLoading(true);
-    const reply = await callAI(text, sys());
-    setMsgs(p=>[...p,{role:"ai",text:reply}]); setLoading(false);
+  const sys=()=>`Asistente salud digestiva. Directo. Problemáticos:${restricted.join(",")}. Seguros:${okFoods.join(",")}. Español. Máx 2 párrafos.`;
+  const send=async(t)=>{if(!t.trim())return;setMsgs(p=>[...p,{role:"user",text:t}]);setInput("");setLoading(true);const r=await callAI(t,sys());setMsgs(p=>[...p,{role:"ai",text:r}]);setLoading(false);};
+  const analyzeFood=async(food)=>{setScanning(true);setScanResult(null);const r=await callAI(`analiza alimento: "${food}". JSON: {"status":"ok"|"warn"|"no","title":"","verdict":"","reason":"","tip":"","alternatives":[]}`,sys()+" Solo JSON válido.");try{setScanResult(JSON.parse(r.replace(/```json|```/g,"").trim()));}catch{setScanResult({status:"warn",title:food,verdict:"Consulta con tu médico",reason:"No se pudo analizar.",tip:"",alternatives:[]});}setScanning(false);};
+  const doCheckin=async()=>{setCheckinDone(true);LS.set("checkin_done",true);setView("chat");const s=`Registro: dolor ${checkin.pain||"?"}/5, hinchazón ${checkin.bloating||"?"}/5, energía "${checkin.energy||"?"}", sueño:${checkin.sleep||"?"}, baño:${checkin.bowel||"?"}. Recomendaciones para hoy.`;setLoading(true);const r=await callAI(s,sys());setMsgs(p=>[...p,{role:"ai",text:r}]);setLoading(false);
+    const entry={date:new Date().toLocaleDateString("es"),pain:checkin.pain,bloating:checkin.bloating,energy:checkin.energy,sleep:checkin.sleep,bowel:checkin.bowel};
+    LS.set("gut_diary",[...diary,entry].slice(-30));
   };
+  const advStep=()=>cStep<CHECKIN_QS.length-1?setCStep(s=>s+1):doCheckin();
 
-  const analyzeFood = async (food) => {
-    setScanning(true); setScanResult(null);
-    const result = await callAI(`analiza este alimento: "${food}"`, sys()+" Responde SOLO con JSON: {\"status\":\"ok\"|\"warn\"|\"no\",\"title\":\"nombre\",\"verdict\":\"frase corta\",\"reason\":\"1-2 frases\",\"tip\":\"consejo breve\",\"alternatives\":[\"a1\",\"a2\",\"a3\"]}");
-    try { setScanResult(JSON.parse(result.replace(/```json|```/g,"").trim())); }
-    catch { setScanResult({status:"warn",title:food,verdict:"Consulta con tu médico",reason:"No se pudo analizar. Prueba de nuevo.",tip:"",alternatives:[]}); }
-    setScanning(false);
-  };
-
-  const doCheckin = async () => {
-    setCheckinDone(true); setView("chat");
-    const summary = `Registro matutino: dolor ${checkin.pain||"?"}/5, hinchazón ${checkin.bloating||"?"}/5, energía "${checkin.energy||"?"}", sueño: ${checkin.sleep||"?"}, baño: ${checkin.bowel||"?"}. Dame recomendaciones concretas para hoy.`;
-    setLoading(true);
-    const reply = await callAI(summary, sys());
-    setMsgs(p=>[...p,{role:"ai",text:reply}]); setLoading(false);
-  };
-
-  const addR = () => { if(newR.trim()){setRestricted(p=>[...p,newR.trim()]);setNewR("");} };
-  const addO = () => { if(newO.trim()){setOkFoods(p=>[...p,newO.trim()]);setNewO("");} };
-
-  // SETUP
-  if(view==="setup") return <div style={{display:"flex",flexDirection:"column",height:"100%"}}>
-    <div className="ph" style={{paddingBottom:8}}>
-      <div className="row">
-        <button className="ibt" onClick={()=>setView("home")}><Ic n="arrowl" s={16} c="var(--t2)"/></button>
-        <span style={{fontWeight:800,fontSize:17}}>Perfil digestivo</span>
+  if(diaryView)return(
+    <div style={{display:"flex",flexDirection:"column",height:"100%"}}>
+      <div className="ph" style={{paddingBottom:8}}>
+        <div className="row"><button className="ibt" onClick={()=>setDiaryView(false)}><Ic n="arrowl" s={16} c="var(--t2)"/></button><span style={{fontWeight:800,fontSize:17}}>Diario de síntomas</span></div>
+      </div>
+      <div style={{flex:1,overflowY:"auto",padding:"0 16px 20px"}}>
+        {diary.length===0&&<div style={{textAlign:"center",padding:"40px 20px",color:"var(--t3)"}}>No hay registros aún.<br/>Haz tu primer check-in.</div>}
+        {[...diary].reverse().map((e,i)=>(
+          <div key={i} className="wcard" style={{padding:"13px 16px"}}>
+            <div className="row" style={{justifyContent:"space-between",marginBottom:8}}>
+              <span style={{fontWeight:700,fontSize:14}}>{e.date}</span>
+              <span style={{fontSize:12,color:"var(--t3)"}}>{e.energy}</span>
+            </div>
+            <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+              {[{l:"Dolor",v:e.pain,max:5,c:"var(--pink)"},{l:"Hinchazón",v:e.bloating,max:5,c:"var(--yellow)"}].map(m=>(
+                <div key={m.l} style={{flex:1}}>
+                  <div className="row" style={{justifyContent:"space-between",marginBottom:3}}><span style={{fontSize:11,color:"var(--t3)"}}>{m.l}</span><span style={{fontSize:11,fontWeight:700,color:m.c}}>{m.v}/5</span></div>
+                  <div className="pbar"><div className="pfill" style={{width:`${(m.v/m.max)*100}%`,background:m.c}}/></div>
+                </div>
+              ))}
+            </div>
+            <div className="row" style={{marginTop:8,gap:8}}>
+              <div className={`badge ${e.sleep==="Sí"?"bg":"bpk"}`}>💤 {e.sleep}</div>
+              <div className={`badge ${e.bowel==="Sí"?"bg":"bpk"}`}>🚽 {e.bowel}</div>
+            </div>
+          </div>
+        ))}
       </div>
     </div>
-    <div style={{flex:1,overflowY:"auto",padding:"0 16px 20px"}}>
-      <div className="wcard" style={{padding:16,marginBottom:12}}>
-        <div className="row" style={{marginBottom:12}}>
-          <div style={{width:32,height:32,borderRadius:10,background:"rgba(255,45,85,.09)",display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n="x" s={14} c="var(--pink)" w={2.2}/></div>
-          <div className="col"><span style={{fontWeight:700,fontSize:15}}>Alimentos problemáticos</span><span style={{fontSize:12,color:"var(--t3)"}}>Los que te causan síntomas</span></div>
-        </div>
-        <div style={{display:"flex",flexWrap:"wrap",gap:7,marginBottom:12}}>
-          {restricted.map(f=><div key={f} className="tag tag-no" style={{cursor:"pointer"}} onClick={()=>setRestricted(p=>p.filter(x=>x!==f))}>{f} <Ic n="x" s={10} c="var(--pink)" w={2.5}/></div>)}
-        </div>
-        <div className="row" style={{gap:8}}>
-          <input className="inp" style={{fontSize:14,padding:"9px 13px"}} placeholder="Añadir..." value={newR} onChange={e=>setNewR(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addR()}/>
-          <button className="btn" style={{background:"rgba(255,45,85,.09)",color:"var(--pink)",border:"1px solid rgba(255,45,85,.2)",padding:"9px 14px",borderRadius:12,fontWeight:700,fontSize:13,whiteSpace:"nowrap"}} onClick={addR}>+ Añadir</button>
-        </div>
-      </div>
-      <div className="wcard" style={{padding:16,marginBottom:12}}>
-        <div className="row" style={{marginBottom:12}}>
-          <div style={{width:32,height:32,borderRadius:10,background:"rgba(52,199,89,.09)",display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n="check" s={14} c="var(--green)" w={2.2}/></div>
-          <div className="col"><span style={{fontWeight:700,fontSize:15}}>Alimentos seguros</span><span style={{fontSize:12,color:"var(--t3)"}}>Los que toleras bien</span></div>
-        </div>
-        <div style={{display:"flex",flexWrap:"wrap",gap:7,marginBottom:12}}>
-          {okFoods.map(f=><div key={f} className="tag tag-ok" style={{cursor:"pointer"}} onClick={()=>setOkFoods(p=>p.filter(x=>x!==f))}>{f} <Ic n="x" s={10} c="var(--green)" w={2.5}/></div>)}
-        </div>
-        <div className="row" style={{gap:8}}>
-          <input className="inp" style={{fontSize:14,padding:"9px 13px"}} placeholder="Añadir..." value={newO} onChange={e=>setNewO(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addO()}/>
-          <button className="btn" style={{background:"rgba(52,199,89,.09)",color:"var(--green)",border:"1px solid rgba(52,199,89,.2)",padding:"9px 14px",borderRadius:12,fontWeight:700,fontSize:13,whiteSpace:"nowrap"}} onClick={addO}>+ Añadir</button>
-        </div>
-      </div>
-      <button className="btn btnp" style={{width:"100%"}} onClick={()=>setView("home")}><Ic n="check" s={16} c="white" w={2}/>Guardar</button>
-    </div>
-  </div>;
+  );
 
-  // SCAN
-  if(view==="scan") return <div style={{display:"flex",flexDirection:"column",height:"100%"}}>
-    <div className="ph" style={{paddingBottom:8}}>
-      <div className="row">
-        <button className="ibt" onClick={()=>{setView("home");setScanResult(null);setScanFood("");}}><Ic n="arrowl" s={16} c="var(--t2)"/></button>
-        <span style={{fontWeight:800,fontSize:17}}>¿Puedo comer esto?</span>
+  if(view==="setup")return(
+    <div style={{display:"flex",flexDirection:"column",height:"100%"}}>
+      <div className="ph" style={{paddingBottom:8}}>
+        <div className="row"><button className="ibt" onClick={()=>setView("home")}><Ic n="arrowl" s={16} c="var(--t2)"/></button><span style={{fontWeight:800,fontSize:17}}>Perfil digestivo</span></div>
+      </div>
+      <div style={{flex:1,overflowY:"auto",padding:"0 16px 20px"}}>
+        {[{title:"Problemáticos",c:"var(--pink)",bg:"rgba(255,45,85,.09)",list:restricted,setList:setRestricted,newVal:newR,setNew:setNewR,cls:"tag-no"},{title:"Seguros",c:"var(--green)",bg:"rgba(52,199,89,.09)",list:okFoods,setList:setOkFoods,newVal:newO,setNew:setNewO,cls:"tag-ok"}].map(sec=>(
+          <div key={sec.title} className="wcard" style={{padding:16,marginBottom:12}}>
+            <div style={{fontWeight:700,fontSize:15,marginBottom:12,color:sec.c}}>{sec.title}</div>
+            <div style={{display:"flex",flexWrap:"wrap",gap:7,marginBottom:12}}>
+              {sec.list.map(f=><div key={f} className={`tag ${sec.cls}`} style={{cursor:"pointer"}} onClick={()=>sec.setList(p=>p.filter(x=>x!==f))}>{f} <Ic n="x" s={10} c={sec.c} w={2.5}/></div>)}
+            </div>
+            <div className="row" style={{gap:8}}>
+              <input className="inp" style={{flex:1,padding:"9px 13px",fontSize:14}} placeholder="Añadir..." value={sec.newVal} onChange={e=>sec.setNew(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&sec.newVal.trim()){sec.setList(p=>[...p,sec.newVal.trim()]);sec.setNew("");}}}/>
+              <button className="btn" style={{background:sec.bg,color:sec.c,border:`1px solid ${sec.bg}`,padding:"9px 14px",borderRadius:12,fontWeight:700,fontSize:13}} onClick={()=>{if(sec.newVal.trim()){sec.setList(p=>[...p,sec.newVal.trim()]);sec.setNew("");}}}}>+ Añadir</button>
+            </div>
+          </div>
+        ))}
+        <button className="btn btnp" style={{width:"100%"}} onClick={()=>setView("home")}><Ic n="check" s={16} c="white" w={2}/>Guardar</button>
       </div>
     </div>
-    <div style={{flex:1,overflowY:"auto",padding:"0 16px 20px"}}>
-      <div className="upload-zone" style={{marginBottom:14}} onClick={()=>scanFood&&analyzeFood(scanFood)}>
-        <Ic n="camera" s={28} c="var(--t3)"/>
-        <span style={{fontSize:15,fontWeight:600,color:"var(--t2)"}}>Fotografía el alimento</span>
-        <span style={{fontSize:12,color:"var(--t3)",textAlign:"center"}}>Próximamente con visión IA</span>
+  );
+
+  if(view==="scan")return(
+    <div style={{display:"flex",flexDirection:"column",height:"100%"}}>
+      <div className="ph" style={{paddingBottom:8}}>
+        <div className="row"><button className="ibt" onClick={()=>{setView("home");setScanResult(null);setScanFood("");}}><Ic n="arrowl" s={16} c="var(--t2)"/></button><span style={{fontWeight:800,fontSize:17}}>¿Puedo comer esto?</span></div>
       </div>
-      <div className="wcard" style={{padding:16,marginBottom:12}}>
-        <label className="lbl">Escribe el alimento</label>
-        <div className="row" style={{gap:8}}>
-          <input className="inp" style={{flex:1}} placeholder="Ej: yogur griego, aguacate..." value={scanFood} onChange={e=>setScanFood(e.target.value)} onKeyDown={e=>e.key==="Enter"&&scanFood.trim()&&analyzeFood(scanFood)}/>
-          <button className="btn" style={{background:scanFood.trim()?"var(--blue)":"rgba(0,0,0,.07)",color:scanFood.trim()?"white":"var(--t4)",padding:"13px 16px",borderRadius:14,fontWeight:700,whiteSpace:"nowrap"}} onClick={()=>scanFood.trim()&&analyzeFood(scanFood)} disabled={!scanFood.trim()||scanning}>
-            {scanning?<><div className="tdot"/><div className="tdot"/><div className="tdot"/></>:"Analizar"}
-          </button>
+      <div style={{flex:1,overflowY:"auto",padding:"0 16px 20px"}}>
+        <div className="wcard" style={{padding:16,marginBottom:12}}>
+          <div className="row" style={{gap:8}}>
+            <input className="inp" style={{flex:1}} placeholder="Escribe el alimento..." value={scanFood} onChange={e=>setScanFood(e.target.value)} onKeyDown={e=>e.key==="Enter"&&scanFood.trim()&&analyzeFood(scanFood)}/>
+            <button className="btn btnp" style={{padding:"13px 16px",borderRadius:14,opacity:scanFood.trim()&&!scanning?1:.5}} onClick={()=>scanFood.trim()&&analyzeFood(scanFood)} disabled={!scanFood.trim()||scanning}>
+              {scanning?<><div className="tdot"/><div className="tdot"/><div className="tdot"/></>:"Analizar"}
+            </button>
+          </div>
         </div>
-      </div>
-      {!scanResult&&!scanning&&<>
-        <div style={{fontSize:13,fontWeight:600,color:"var(--t2)",marginBottom:8}}>Búsquedas frecuentes</div>
-        <div style={{display:"flex",flexWrap:"wrap",gap:7}}>
-          {["Aguacate","Yogur griego","Espinacas","Salmón","Lentejas","Pan integral","Kefir","Brócoli","Mango","Queso"].map(f=>(
+        <div style={{display:"flex",flexWrap:"wrap",gap:7,marginBottom:14}}>
+          {["Aguacate","Yogur griego","Espinacas","Salmón","Lentejas","Kefir","Brócoli","Mango"].map(f=>(
             <button key={f} style={{padding:"8px 13px",borderRadius:999,border:"1.5px solid rgba(0,0,0,.09)",background:"rgba(255,255,255,.8)",fontSize:13,fontWeight:500,color:"var(--t2)",cursor:"pointer"}} onClick={()=>{setScanFood(f);analyzeFood(f);}}>{f}</button>
           ))}
         </div>
-      </>}
-      {scanResult&&!scanning&&<div style={{borderRadius:18,padding:16,marginTop:4,background:scanResult.status==="ok"?"rgba(52,199,89,.07)":scanResult.status==="warn"?"rgba(255,149,0,.07)":"rgba(255,45,85,.07)",border:`1.5px solid ${scanResult.status==="ok"?"rgba(52,199,89,.25)":scanResult.status==="warn"?"rgba(255,149,0,.25)":"rgba(255,45,85,.25)"}`}}>
-        <div className="row" style={{marginBottom:10}}>
-          <span style={{fontSize:26}}>{scanResult.status==="ok"?"✅":scanResult.status==="warn"?"⚠️":"🚫"}</span>
-          <div className="col" style={{flex:1}}>
-            <span style={{fontWeight:800,fontSize:17}}>{scanResult.title}</span>
-            <span style={{fontSize:13,fontWeight:600,color:scanResult.status==="ok"?"var(--green)":scanResult.status==="warn"?"var(--yellow)":"var(--pink)"}}>{scanResult.verdict}</span>
+        {scanResult&&!scanning&&(
+          <div style={{borderRadius:18,padding:16,background:scanResult.status==="ok"?"rgba(52,199,89,.07)":scanResult.status==="warn"?"rgba(255,149,0,.07)":"rgba(255,45,85,.07)",border:`1.5px solid ${scanResult.status==="ok"?"rgba(52,199,89,.25)":scanResult.status==="warn"?"rgba(255,149,0,.25)":"rgba(255,45,85,.25)"}`}}>
+            <div className="row" style={{marginBottom:10}}>
+              <span style={{fontSize:26}}>{scanResult.status==="ok"?"✅":scanResult.status==="warn"?"⚠️":"🚫"}</span>
+              <div className="col" style={{flex:1}}><span style={{fontWeight:800,fontSize:17}}>{scanResult.title}</span><span style={{fontSize:13,fontWeight:600,color:scanResult.status==="ok"?"var(--green)":scanResult.status==="warn"?"var(--yellow)":"var(--pink)"}}>{scanResult.verdict}</span></div>
+            </div>
+            <p style={{fontSize:14,lineHeight:1.55,marginBottom:scanResult.tip?10:0}}>{scanResult.reason}</p>
+            {scanResult.tip&&<div style={{fontSize:13,color:"var(--t2)",background:"rgba(255,255,255,.7)",borderRadius:10,padding:"9px 12px",marginBottom:10}}>💡 {scanResult.tip}</div>}
+            {scanResult.alternatives?.length>0&&<div style={{display:"flex",gap:7,flexWrap:"wrap"}}>{scanResult.alternatives.map(a=><span key={a} className="tag tag-ok">{a}</span>)}</div>}
+            <button className="btn btng" style={{width:"100%",marginTop:12,borderRadius:12}} onClick={()=>{setScanResult(null);setScanFood("");}}>Analizar otro</button>
           </div>
-        </div>
-        <p style={{fontSize:14,color:"var(--t1)",lineHeight:1.55,marginBottom:scanResult.tip?10:0}}>{scanResult.reason}</p>
-        {scanResult.tip&&<div style={{fontSize:13,color:"var(--t2)",background:"rgba(255,255,255,.7)",borderRadius:10,padding:"9px 12px",marginBottom:scanResult.alternatives?.length?10:0}}>💡 {scanResult.tip}</div>}
-        {scanResult.alternatives?.length>0&&<><div style={{fontSize:11,fontWeight:700,color:"var(--t3)",marginBottom:7}}>ALTERNATIVAS</div><div style={{display:"flex",gap:7,flexWrap:"wrap"}}>{scanResult.alternatives.map(a=><span key={a} className="tag tag-ok">{a}</span>)}</div></>}
-        <button className="btn btng" style={{width:"100%",marginTop:12,borderRadius:12}} onClick={()=>{setScanResult(null);setScanFood("");}}>Analizar otro</button>
-      </div>}
-    </div>
-  </div>;
-
-  // CHECK-IN
-  if(view==="checkin") {
-    const q = CHECKIN_QS[cStep];
-    return <div style={{display:"flex",flexDirection:"column",height:"100%",padding:"52px 22px 28px"}}>
-      <div className="row" style={{marginBottom:32}}>
-        <button className="ibt" onClick={()=>cStep>0?setCStep(s=>s-1):setView("home")}><Ic n="arrowl" s={16} c="var(--t2)"/></button>
-        <div style={{flex:1}}/>
-        <div className="row" style={{gap:5}}>{CHECKIN_QS.map((_,i)=><div key={i} className={`sdot${i===cStep?" act":""}`} style={i<cStep?{background:"rgba(0,122,255,.4)"}:{}}/>)}</div>
+        )}
       </div>
-      <div style={{fontSize:24,fontWeight:800,letterSpacing:-.5,marginBottom:24}}>{q.label}</div>
-      {q.type==="scale"&&<>
-        <div className="row" style={{justifyContent:"space-between",marginBottom:8}}>
-          <span style={{fontSize:12,color:"var(--t3)"}}>{q.low}</span><span style={{fontSize:12,color:"var(--t3)"}}>{q.high}</span>
+    </div>
+  );
+
+  if(view==="checkin"){
+    const q=CHECKIN_QS[cStep];
+    return(
+      <div style={{display:"flex",flexDirection:"column",height:"100%",padding:"52px 22px 28px"}}>
+        <div className="row" style={{marginBottom:32}}>
+          <button className="ibt" onClick={()=>cStep>0?setCStep(s=>s-1):setView("home")}><Ic n="arrowl" s={16} c="var(--t2)"/></button>
+          <div style={{flex:1}}/>
+          <div className="row" style={{gap:5}}>{CHECKIN_QS.map((_,i)=><div key={i} className={`sdot${i===cStep?" act":""}`} style={i<cStep?{background:"rgba(0,122,255,.4)"}:{}}/>)}</div>
         </div>
-        <div className="row" style={{gap:10}}>
-          {[1,2,3,4,5].map(n=><div key={n} onClick={()=>{setCheckin(p=>({...p,[q.id]:n}));setTimeout(()=>cStep<CHECKIN_QS.length-1?setCStep(s=>s+1):doCheckin(),280);}}
-            style={{flex:1,aspectRatio:"1",borderRadius:14,display:"flex",alignItems:"center",justifyContent:"center",fontSize:18,fontWeight:800,cursor:"pointer",transition:"all .18s",background:checkin[q.id]===n?"var(--blue)":"rgba(255,255,255,.8)",color:checkin[q.id]===n?"white":"var(--t2)",border:`1.5px solid ${checkin[q.id]===n?"var(--blue)":"rgba(0,0,0,.09)"}`,transform:checkin[q.id]===n?"scale(1.06)":"scale(1)"}}>
-            {n}
+        <div style={{fontSize:24,fontWeight:800,letterSpacing:-.5,marginBottom:24}}>{q.label}</div>
+        {q.type==="scale"&&<>
+          <div className="row" style={{justifyContent:"space-between",marginBottom:8}}><span style={{fontSize:12,color:"var(--t3)"}}>{q.low}</span><span style={{fontSize:12,color:"var(--t3)"}}>{q.high}</span></div>
+          <div className="row" style={{gap:10}}>{[1,2,3,4,5].map(n=><div key={n} onClick={()=>{setCheckin(p=>({...p,[q.id]:n}));setTimeout(advStep,280);}} style={{flex:1,aspectRatio:"1",borderRadius:14,display:"flex",alignItems:"center",justifyContent:"center",fontSize:18,fontWeight:800,cursor:"pointer",transition:"all .18s",background:checkin[q.id]===n?"var(--blue)":"rgba(255,255,255,.8)",color:checkin[q.id]===n?"white":"var(--t2)",border:`1.5px solid ${checkin[q.id]===n?"var(--blue)":"rgba(0,0,0,.09)"}`}}>{n}</div>)}</div>
+        </>}
+        {q.type==="mood"&&<div className="row" style={{gap:12,justifyContent:"center"}}>
+          {[{v:"Mala",e:"😞"},{v:"Regular",e:"😐"},{v:"Bien",e:"😊"},{v:"Muy bien",e:"😄"}].map(o=><div key={o.v} onClick={()=>{setCheckin(p=>({...p,[q.id]:o.v}));setTimeout(advStep,280);}} style={{flex:1,padding:"16px 8px",borderRadius:16,textAlign:"center",cursor:"pointer",background:checkin[q.id]===o.v?"rgba(0,122,255,.1)":"rgba(255,255,255,.8)",border:`1.5px solid ${checkin[q.id]===o.v?"rgba(0,122,255,.35)":"rgba(0,0,0,.09)"}`}}>
+            <div style={{fontSize:24}}>{o.e}</div><div style={{fontSize:11,fontWeight:600,color:"var(--t3)",marginTop:4}}>{o.v}</div>
           </div>)}
-        </div>
-      </>}
-      {q.type==="mood"&&<div className="row" style={{gap:12,justifyContent:"center"}}>
-        {[{v:"Mala",e:"😞"},{v:"Regular",e:"😐"},{v:"Bien",e:"😊"},{v:"Muy bien",e:"😄"}].map(o=><div key={o.v} onClick={()=>{setCheckin(p=>({...p,[q.id]:o.v}));setTimeout(()=>cStep<CHECKIN_QS.length-1?setCStep(s=>s+1):doCheckin(),280);}}
-          style={{flex:1,padding:"16px 8px",borderRadius:16,textAlign:"center",cursor:"pointer",transition:"all .2s",background:checkin[q.id]===o.v?"rgba(0,122,255,.1)":"rgba(255,255,255,.8)",border:`1.5px solid ${checkin[q.id]===o.v?"rgba(0,122,255,.35)":"rgba(0,0,0,.09)"}`}}>
-          <div style={{fontSize:24}}>{o.e}</div><div style={{fontSize:11,fontWeight:600,color:"var(--t3)",marginTop:4}}>{o.v}</div>
-        </div>)}
-      </div>}
-      {q.type==="yesno"&&<div className="row" style={{gap:12}}>
-        {[{v:"Sí",c:"var(--green)",bg:"rgba(52,199,89,.09)",bd:"rgba(52,199,89,.28)"},{v:"No",c:"var(--pink)",bg:"rgba(255,45,85,.07)",bd:"rgba(255,45,85,.22)"}].map(o=><div key={o.v} onClick={()=>{setCheckin(p=>({...p,[q.id]:o.v}));setTimeout(()=>cStep<CHECKIN_QS.length-1?setCStep(s=>s+1):doCheckin(),280);}}
-          style={{flex:1,padding:"22px",borderRadius:18,textAlign:"center",cursor:"pointer",background:o.bg,border:`1.5px solid ${o.bd}`,fontWeight:800,fontSize:18,color:o.c}}>
-          {o.v}
-        </div>)}
-      </div>}
-    </div>;
+        </div>}
+        {q.type==="yesno"&&<div className="row" style={{gap:12}}>
+          {[{v:"Sí",c:"var(--green)",bg:"rgba(52,199,89,.09)"},{v:"No",c:"var(--pink)",bg:"rgba(255,45,85,.07)"}].map(o=><div key={o.v} onClick={()=>{setCheckin(p=>({...p,[q.id]:o.v}));setTimeout(advStep,280);}} style={{flex:1,padding:"22px",borderRadius:18,textAlign:"center",cursor:"pointer",background:o.bg,border:`1.5px solid ${o.v==="Sí"?"rgba(52,199,89,.28)":"rgba(255,45,85,.22)"}`,fontWeight:800,fontSize:18,color:o.c}}>{o.v}</div>)}
+        </div>}
+      </div>
+    );
   }
 
-  // CHAT
-  if(view==="chat") return <div style={{display:"flex",flexDirection:"column",height:"100%"}}>
-    <div className="ph" style={{paddingBottom:8}}>
-      <div className="row">
-        <button className="ibt" onClick={()=>setView("home")}><Ic n="arrowl" s={16} c="var(--t2)"/></button>
-        <div style={{flex:1,textAlign:"center"}}>
-          <div style={{fontWeight:700,fontSize:15}}>Asistente digestivo</div>
-          <div style={{fontSize:12,color:"var(--green)",fontWeight:600}}>Activo · Grok IA</div>
+  if(view==="chat")return(
+    <div style={{display:"flex",flexDirection:"column",height:"100%"}}>
+      <div className="ph" style={{paddingBottom:8}}>
+        <div className="row">
+          <button className="ibt" onClick={()=>setView("home")}><Ic n="arrowl" s={16} c="var(--t2)"/></button>
+          <div style={{flex:1,textAlign:"center"}}><div style={{fontWeight:700,fontSize:15}}>Asistente digestivo</div><div style={{fontSize:12,color:"var(--green)",fontWeight:600}}>Activo · Groq IA</div></div>
+          <button className="ibt" onClick={()=>setView("scan")}><Ic n="scan" s={16} c="var(--blue)"/></button>
         </div>
-        <button className="ibt" onClick={()=>setView("scan")}><Ic n="scan" s={16} c="var(--blue)"/></button>
+      </div>
+      <div style={{flex:1,overflowY:"auto",padding:"4px 16px 0",scrollbarWidth:"none"}}>
+        {msgs.map((m,i)=><div key={i} className="msg-in" style={{display:"flex",flexDirection:"column",alignItems:m.role==="ai"?"flex-start":"flex-end",marginBottom:9}}>
+          <div className={m.role==="ai"?"chat-ai":"chat-user"}><p style={{fontSize:14,lineHeight:1.6,color:m.role==="ai"?"var(--t1)":"white",whiteSpace:"pre-wrap"}}>{m.text}</p></div>
+        </div>)}
+        {loading&&<div className="chat-ai" style={{display:"inline-flex",padding:"12px 14px",gap:5}}><div className="tdot"/><div className="tdot"/><div className="tdot"/></div>}
+        <div ref={endRef}/>
+      </div>
+      <div style={{padding:"6px 16px 4px",overflowX:"auto",display:"flex",gap:7,scrollbarWidth:"none"}}>
+        {["¿Cómo estoy?","Menú suave","Tengo hinchazón","¿Puedo comer fuera?"].map(s=>(
+          <button key={s} style={{padding:"7px 12px",borderRadius:999,border:"1.5px solid rgba(0,0,0,.09)",background:"rgba(255,255,255,.8)",fontSize:12,fontWeight:500,color:"var(--t2)",cursor:"pointer",whiteSpace:"nowrap",flexShrink:0}} onClick={()=>send(s)}>{s}</button>
+        ))}
+      </div>
+      <div className="chat-bar">
+        <div className="row" style={{gap:8}}>
+          <button className="ibt" onClick={()=>setView("scan")}><Ic n="scan" s={16} c="var(--blue)"/></button>
+          <input className="inp" style={{flex:1,padding:"11px 15px",borderRadius:999}} placeholder="Cómo te encuentras..." value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>e.key==="Enter"&&send(input)}/>
+          <button className="ibt" style={{background:input.trim()?"var(--blue)":"rgba(0,0,0,.05)",border:"none"}} onClick={()=>send(input)} disabled={!input.trim()||loading}>
+            <Ic n="send" s={14} c={input.trim()?"white":"var(--t4)"} w={1.8}/>
+          </button>
+        </div>
       </div>
     </div>
-    <div style={{flex:1,overflowY:"auto",padding:"4px 16px 0",scrollbarWidth:"none"}}>
-      {msgs.map((m,i)=><div key={i} className="msg-in" style={{display:"flex",flexDirection:"column",alignItems:m.role==="ai"?"flex-start":"flex-end",marginBottom:9}}>
-        {m.role==="ai"&&<div className="row" style={{gap:6,marginBottom:4}}>
-          <div style={{width:26,height:26,borderRadius:8,background:"rgba(0,122,255,.12)",display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n="sparkle" s={12} c="var(--blue)"/></div>
-          <span style={{fontSize:11,fontWeight:600,color:"var(--t3)"}}>Asistente IA</span>
-        </div>}
-        <div className={m.role==="ai"?"chat-ai":"chat-user"}>
-          <p style={{fontSize:14,lineHeight:1.6,color:m.role==="ai"?"var(--t1)":"white",whiteSpace:"pre-wrap"}}>{m.text}</p>
-        </div>
-      </div>)}
-      {loading&&<div style={{display:"flex",gap:6,marginBottom:9}}><div style={{width:26,height:26,borderRadius:8,background:"rgba(0,122,255,.12)",display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n="sparkle" s={12} c="var(--blue)"/></div><div className="chat-ai" style={{padding:"12px 14px"}}><div className="row" style={{gap:5}}><div className="tdot"/><div className="tdot"/><div className="tdot"/></div></div></div>}
-      <div ref={endRef}/>
-    </div>
-    <div style={{padding:"6px 16px 0",overflowX:"auto",display:"flex",gap:7,scrollbarWidth:"none",paddingBottom:2}}>
-      {["¿Cómo estoy hoy?","Menú suave para hoy","Tengo hinchazón","¿Puedo comer fuera?","Llevo dos días mal"].map(s=>(
-        <button key={s} style={{padding:"7px 12px",borderRadius:999,border:"1.5px solid rgba(0,0,0,.09)",background:"rgba(255,255,255,.8)",fontSize:12,fontWeight:500,color:"var(--t2)",cursor:"pointer",whiteSpace:"nowrap",flexShrink:0}} onClick={()=>send(s)}>{s}</button>
-      ))}
-    </div>
-    <div className="chat-bar">
-      <div className="row" style={{gap:8}}>
-        <button className="ibt" onClick={()=>setView("scan")}><Ic n="scan" s={16} c="var(--blue)"/></button>
-        <input className="inp" style={{flex:1,padding:"11px 15px",borderRadius:999}} placeholder="Cómo te encuentras hoy..." value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>e.key==="Enter"&&send(input)}/>
-        <button className="ibt" style={{background:input.trim()?"var(--blue)":"rgba(0,0,0,.05)",border:"none"}} onClick={()=>send(input)} disabled={!input.trim()||loading}>
-          <Ic n="send" s={14} c={input.trim()?"white":"var(--t4)"} w={1.8}/>
-        </button>
-      </div>
-    </div>
-  </div>;
+  );
 
-  // HOME
-  return <>
+  return<>
     <div className="ph">
-      <div>
-        <div style={{fontSize:13,color:"var(--t2)",fontWeight:500}}>Salud digestiva</div>
-        <div style={{fontSize:22,fontWeight:800,letterSpacing:-.5}}>Digestión</div>
-      </div>
-      <div className="row" style={{gap:8}}>
+      <div><div style={{fontSize:13,color:"var(--t2)",fontWeight:500}}>Salud digestiva</div><div style={{fontSize:22,fontWeight:800,letterSpacing:-.5}}>Digestión</div></div>
+      <div className="row" style={{gap:6}}>
+        <button className="ibt" onClick={()=>setDiaryView(true)}><Ic n="chart" s={16} c="var(--t2)"/></button>
         <button className="ibt" onClick={()=>setView("setup")}><Ic n="edit" s={16} c="var(--t2)"/></button>
       </div>
     </div>
     <div className="pc">
-      {/* CHECK-IN */}
-      {!checkinDone?<div className="card-blue" style={{marginBottom:14}}>
+      {!checkinDone?<div className="card-blue">
         <div style={{fontSize:13,color:"rgba(255,255,255,.72)",marginBottom:4}}>Registro matutino</div>
         <div style={{fontSize:20,fontWeight:800,color:"white",marginBottom:8}}>¿Cómo estás hoy?</div>
-        <p style={{fontSize:14,color:"rgba(255,255,255,.8)",lineHeight:1.55,marginBottom:14}}>El asistente analizará tu estado y adaptará las recomendaciones del día.</p>
         <button className="btn btnw" style={{width:"100%",padding:"13px",borderRadius:14}} onClick={()=>setView("checkin")}><Ic n="edit" s={15} c="white"/>Hacer registro</button>
       </div>:<div className="wcard" style={{padding:"12px 16px",marginBottom:12}}>
         <div className="row" style={{justifyContent:"space-between"}}>
-          <div className="badge bg">✓ Registro completado hoy</div>
-          <button style={{fontSize:12,fontWeight:600,color:"var(--blue)",background:"none",border:"none",cursor:"pointer"}} onClick={()=>{setCheckinDone(false);setCheckin({});setCStep(0);}}>Repetir</button>
+          <div className="badge bg">✓ Registro completado</div>
+          <button style={{fontSize:12,fontWeight:600,color:"var(--blue)",background:"none",border:"none",cursor:"pointer"}} onClick={()=>{setCheckinDone(false);LS.del("checkin_done");setCheckin({});setCStep(0);}}>Repetir</button>
         </div>
       </div>}
-
-      {/* ACTIONS */}
       <div className="row" style={{gap:10,marginBottom:12}}>
-        {[{l:"Chat",d:"Cuéntame cómo estás",i:"brain",v:"chat",c:"var(--blue)"},{l:"Escanear",d:"¿Puedo comerlo?",i:"scan",v:"scan",c:"var(--purple)"}].map(a=>(
+        {[{l:"Chat",i:"brain",v:"chat",c:"var(--blue)"},{l:"Escanear",i:"scan",v:"scan",c:"var(--purple)"}].map(a=>(
           <button key={a.l} className="btn" style={{flex:1,flexDirection:"column",gap:7,padding:"16px 12px",borderRadius:18,background:"white",border:"1px solid rgba(0,0,0,.06)",boxShadow:"0 1px 3px rgba(0,0,0,.05)"}} onClick={()=>setView(a.v)}>
-            <div style={{width:36,height:36,borderRadius:11,background:`rgba(${a.c==="var(--blue)"?"0,122,255":"175,82,222"},.1)`,display:"flex",alignItems:"center",justifyContent:"center"}}>
-              <Ic n={a.i} s={18} c={a.c}/>
-            </div>
-            <span style={{fontSize:13,fontWeight:700,color:"var(--t1)"}}>{a.l}</span>
-            <span style={{fontSize:11,color:"var(--t3)",fontWeight:400}}>{a.d}</span>
+            <div style={{width:36,height:36,borderRadius:11,background:`rgba(${a.c==="var(--blue)"?"0,122,255":"175,82,222"},.1)`,display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n={a.i} s={18} c={a.c}/></div>
+            <span style={{fontSize:13,fontWeight:700}}>{a.l}</span>
           </button>
         ))}
       </div>
-
-      {/* FOOD LISTS */}
       <div className="sh"><span style={{fontSize:17,fontWeight:700}}>Mis alimentos</span><span style={{fontSize:13,fontWeight:600,color:"var(--blue)",cursor:"pointer"}} onClick={()=>setView("setup")}>Editar</span></div>
       <div className="wcard">
-        <div style={{padding:"13px 16px",borderBottom:"1px solid var(--border)"}}>
-          <div className="row" style={{marginBottom:9}}>
-            <div style={{width:7,height:7,borderRadius:999,background:"var(--green)"}}/><span style={{fontWeight:700,fontSize:14}}>Puedo comer</span>
-            <span style={{fontSize:12,color:"var(--t3)",marginLeft:"auto"}}>{okFoods.length}</span>
+        {[{label:"Seguros",c:"var(--green)",list:okFoods,cls:"tag-ok"},{label:"Evitar",c:"var(--pink)",list:restricted,cls:"tag-no"}].map((sec,idx)=>(
+          <div key={sec.label} style={{padding:"13px 16px",borderBottom:idx===0?"1px solid rgba(0,0,0,.05)":undefined}}>
+            <div className="row" style={{marginBottom:9}}><div style={{width:7,height:7,borderRadius:999,background:sec.c}}/><span style={{fontWeight:700,fontSize:14}}>{sec.label}</span></div>
+            <div style={{display:"flex",flexWrap:"wrap",gap:6}}>
+              {sec.list.slice(0,6).map(f=><span key={f} className={`tag ${sec.cls}`}>{f}</span>)}
+              {sec.list.length>6&&<span className="tag" style={{background:"rgba(0,0,0,.05)",color:"var(--t3)",border:"none"}}>+{sec.list.length-6}</span>}
+            </div>
           </div>
-          <div style={{display:"flex",flexWrap:"wrap",gap:6}}>
-            {okFoods.slice(0,6).map(f=><span key={f} className="tag tag-ok">{f}</span>)}
-            {okFoods.length>6&&<span className="tag" style={{background:"rgba(0,0,0,.05)",color:"var(--t3)"}}>+{okFoods.length-6}</span>}
-          </div>
-        </div>
-        <div style={{padding:"13px 16px"}}>
-          <div className="row" style={{marginBottom:9}}>
-            <div style={{width:7,height:7,borderRadius:999,background:"var(--pink)"}}/><span style={{fontWeight:700,fontSize:14}}>Debo evitar</span>
-            <span style={{fontSize:12,color:"var(--t3)",marginLeft:"auto"}}>{restricted.length}</span>
-          </div>
-          <div style={{display:"flex",flexWrap:"wrap",gap:6}}>
-            {restricted.slice(0,6).map(f=><span key={f} className="tag tag-no">{f}</span>)}
-            {restricted.length>6&&<span className="tag" style={{background:"rgba(0,0,0,.05)",color:"var(--t3)"}}>+{restricted.length-6}</span>}
-          </div>
-        </div>
+        ))}
       </div>
       <div style={{height:8}}/>
     </div>
@@ -1343,100 +935,104 @@ Responde siempre en español. Máximo 2–3 párrafos concisos.`;
 }
 
 // ─── PROGRESS TAB ─────────────────────────────────────────────────────────────
-function ProgressTab({ profile, apiKey }) {
-  const [view, setView] = useState("metrics");
-  const [measureLoading, setMeasureLoading] = useState(false);
-  const [measureResult, setMeasureResult] = useState(null);
-  const [smokeView, setSmokeView] = useState("main");
-  const [smokeDays] = useState(47);
-  const savedMoney = (smokeDays * 6.5).toFixed(0);
-  const SMOKE_MILESTONES = [
-    {t:"20 min",d:"Presión arterial normalizada",done:true},
-    {t:"8 h",d:"Niveles de oxígeno en sangre normales",done:true},
-    {t:"24 h",d:"Riesgo de infarto empieza a bajar",done:true},
-    {t:"48 h",d:"Terminación nervios gusto/olfato",done:true},
-    {t:"72 h",d:"Respiración notablemente mejor",done:true},
-    {t:"2 sem",d:"Circulación y función pulmonar mejoran",done:true},
-    {t:"1 mes",d:"Tos y cansancio reducidos significativamente",done:true},
-    {t:"3 mes",d:"Función pulmonar +30%",done:false},
-    {t:"1 año",d:"Riesgo cardíaco reducido a la mitad",done:false},
-    {t:"5 años",d:"Riesgo de ictus igual que no fumador",done:false},
-    {t:"10 años",d:"Riesgo cáncer pulmón reducido a la mitad",done:false},
-  ];
+function ProgressTab({profile}){
+  const[view,setView]=useState("metrics");
+  const[weights,setWeights]=useState(()=>LS.get("weights",[]));
+  const[newWeight,setNewWeight]=useState("");
+  const[smokeDays]=useState(47);
+  const[crisisMode,setCrisisMode]=useState(false);
+  const[breathPhase,setBreathPhase]=useState("inhala");// inhala/aguanta/exhala
+  const[breathSecs,setBreathSecs]=useState(4);
+  const[breathActive,setBreathActive]=useState(false);
+  const breathRef=useRef(null);
 
-  const analyzeBodyPhoto = async () => {
-    setMeasureLoading(true);
-    setMeasureResult(null);
-    await new Promise(r => setTimeout(r, 1600));
-    setMeasureResult({
-      bodyFat: "17.8%",
-      muscle: "Alta",
-      waist: "~82 cm",
-      chest: "~96 cm",
-      shoulders: "~118 cm",
-      notes: "Complexión mesomorfa con buena base muscular. Grasa abdominal moderada visible. Proporciones hombro-cadera favorables. Para mayor precisión, complementa con una medición manual de cintura.",
-      confidence: 78,
-    });
-    setMeasureLoading(false);
+  const addWeight=()=>{
+    const v=parseFloat(newWeight);
+    if(!v||v<30||v>300)return;
+    const entry={date:new Date().toLocaleDateString("es"),v,ts:Date.now()};
+    const nw=[...weights,entry].slice(-60);
+    setWeights(nw);LS.set("weights",nw);setNewWeight("");
   };
 
-  return <>
-    <div className="ph">
-      <div style={{fontSize:22,fontWeight:800,letterSpacing:-.5}}>Progreso</div>
-      <div className="ibt" onClick={analyzeBodyPhoto}><Ic n="camera" s={17} c="var(--t2)"/></div>
-    </div>
+  // Breathing timer for crisis
+  useEffect(()=>{
+    if(!breathActive){clearInterval(breathRef.current);return;}
+    const phases=[{n:"Inhala",s:4},{n:"Aguanta",s:7},{n:"Exhala",s:8}];
+    let pi=0,sec=phases[0].s;
+    setBreathPhase(phases[0].n);setBreathSecs(phases[0].s);
+    breathRef.current=setInterval(()=>{
+      sec--;
+      if(sec<=0){pi=(pi+1)%phases.length;sec=phases[pi].s;setBreathPhase(phases[pi].n);}
+      setBreathSecs(sec);
+    },1000);
+    return()=>clearInterval(breathRef.current);
+  },[breathActive]);
+
+  const MILESTONES=[
+    {t:"20 min",d:"Presión arterial normalizada",done:true},
+    {t:"8 h",d:"Niveles de oxígeno normales",done:true},
+    {t:"24 h",d:"Riesgo de infarto baja",done:true},
+    {t:"48 h",d:"Gusto y olfato se recuperan",done:true},
+    {t:"72 h",d:"Respiración mejora notablemente",done:true},
+    {t:"2 sem",d:"Circulación y pulmones mejoran",done:true},
+    {t:"1 mes",d:"Tos y cansancio reducidos",done:true},
+    {t:"3 mes",d:"Función pulmonar +30%",done:false},
+    {t:"1 año",d:"Riesgo cardíaco a la mitad",done:false},
+    {t:"5 años",d:"Riesgo ictus = no fumador",done:false},
+    {t:"10 años",d:"Riesgo cáncer pulmón a la mitad",done:false},
+  ];
+
+  const chartData=weights.slice(-10);
+  const minW=chartData.length?Math.min(...chartData.map(x=>x.v))-1:60;
+  const maxW=chartData.length?Math.max(...chartData.map(x=>x.v))+1:90;
+
+  return<>
+    <div className="ph"><div style={{fontSize:22,fontWeight:800,letterSpacing:-.5}}>Progreso</div></div>
     <div className="pc">
-      <div className="seg" style={{marginBottom:14}}>
-        {[["metrics","Cuerpo"],["photos","Fotos"],["smoke","Sin tabaco"],["history","Historial"]].map(([k,l])=>(
+      <div className="seg">
+        {[["metrics","Cuerpo"],["smoke","Sin tabaco"],["history","Historial"]].map(([k,l])=>(
           <div key={k} className={`segi${view===k?" act":""}`} onClick={()=>setView(k)}>{l}</div>
         ))}
       </div>
 
-      {/* ── METRICS / BODY ── */}
-      {view==="metrics" && <>
-        {/* AI Body Scan */}
+      {view==="metrics"&&<>
+        {/* Weight entry */}
         <div className="wcard" style={{padding:16,marginBottom:12}}>
-          <div className="row" style={{marginBottom:10}}>
-            <div style={{width:38,height:38,borderRadius:11,background:"rgba(175,82,222,.1)",display:"flex",alignItems:"center",justifyContent:"center"}}>
-              <Ic n="sparkle" s={18} c="var(--purple)"/>
-            </div>
-            <div className="col" style={{flex:1}}>
-              <span style={{fontWeight:700,fontSize:15}}>Análisis corporal IA</span>
-              <span style={{fontSize:12,color:"var(--t3)"}}>Foto frontal → estimación de medidas</span>
-            </div>
+          <div className="sh"><span style={{fontWeight:700,fontSize:15}}>Registrar peso</span></div>
+          <div className="row" style={{gap:8}}>
+            <input className="inp" style={{flex:1}} type="number" placeholder="75.5 kg" value={newWeight} onChange={e=>setNewWeight(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addWeight()}/>
+            <button className="btn btnp" style={{padding:"12px 18px",borderRadius:14}} onClick={addWeight}>Añadir</button>
           </div>
-          <div className="upload-zone" style={{marginBottom:12}} onClick={analyzeBodyPhoto}>
-            {measureLoading
-              ? <><div style={{display:"flex",gap:6}}><div className="tdot"/><div className="tdot"/><div className="tdot"/></div><span style={{fontSize:13,color:"var(--t2)"}}>Analizando foto...</span></>
-              : <><Ic n="camera" s={26} c="var(--purple)"/><span style={{fontSize:14,fontWeight:600,color:"var(--t2)"}}>Subir foto frontal</span><span style={{fontSize:12,color:"var(--t3)",textAlign:"center"}}>Grok Vision estimará tus medidas corporales</span></>
-            }
-          </div>
-          {measureResult && !measureLoading && (
-            <div style={{borderRadius:14,background:"rgba(175,82,222,.06)",border:"1px solid rgba(175,82,222,.18)",padding:14}}>
-              <div className="row" style={{justifyContent:"space-between",marginBottom:10}}>
-                <span style={{fontWeight:700,fontSize:14}}>Resultado estimado</span>
-                <div className="badge bp">Confianza {measureResult.confidence}%</div>
-              </div>
-              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:10}}>
-                {[["% Grasa",measureResult.bodyFat,"var(--accent)"],["Musculatura",measureResult.muscle,"var(--green)"],["Cintura",measureResult.waist,"var(--blue)"],["Pecho",measureResult.chest,"var(--purple)"]].map(([l,v,c])=>(
-                  <div key={l} style={{background:"rgba(255,255,255,.8)",borderRadius:11,padding:"10px 12px"}}>
-                    <div style={{fontSize:16,fontWeight:800,color:c}}>{v}</div>
-                    <div style={{fontSize:11,fontWeight:600,color:"var(--t3)"}}>{l}</div>
-                  </div>
-                ))}
-              </div>
-              <p style={{fontSize:13,color:"var(--t2)",lineHeight:1.55}}>{measureResult.notes}</p>
-              <div style={{marginTop:10,padding:"9px 12px",borderRadius:10,background:"rgba(255,149,0,.08)",border:"1px solid rgba(255,149,0,.2)"}}>
-                <span style={{fontSize:12,color:"var(--yellow)",fontWeight:600}}>💡 Para máxima precisión: mide cintura con cinta métrica y compara</span>
-              </div>
-            </div>
-          )}
+          {weights.length>0&&<div style={{marginTop:10,fontSize:13,color:"var(--t2)"}}>Último: <strong>{weights[weights.length-1].v} kg</strong> — {weights[weights.length-1].date}</div>}
         </div>
 
-        {/* Manual measurements fallback */}
-        <div className="sh"><span style={{fontSize:17,fontWeight:700}}>Medidas manuales</span><span style={{fontSize:13,fontWeight:600,color:"var(--accent)"}}>+ Registrar</span></div>
+        {/* Weight chart */}
+        {chartData.length>1&&<div className="wcard" style={{padding:18,marginBottom:12}}>
+          <div className="sh"><span style={{fontWeight:700,fontSize:15}}>Evolución del peso</span></div>
+          <div style={{height:100,display:"flex",alignItems:"flex-end",gap:4,position:"relative"}}>
+            {chartData.map((pt,i)=>{
+              const h=Math.max(8,((pt.v-minW)/(maxW-minW))*100);
+              const isLast=i===chartData.length-1;
+              return<div key={i} style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:3}}>
+                <div style={{fontSize:9,color:isLast?"var(--accent)":"var(--t3)",fontWeight:isLast?800:500}}>{pt.v}</div>
+                <div style={{width:"100%",height:`${h}%`,borderRadius:"4px 4px 0 0",background:isLast?"var(--accent)":"rgba(255,107,0,.2)",transition:"height .5s"}}/>
+              </div>;
+            })}
+          </div>
+          <div style={{display:"flex",justifyContent:"space-between",marginTop:4}}>
+            <span style={{fontSize:10,color:"var(--t3)"}}>{chartData[0]?.date}</span>
+            <span style={{fontSize:10,color:"var(--t3)"}}>{chartData[chartData.length-1]?.date}</span>
+          </div>
+          <div style={{marginTop:8,padding:"9px 12px",borderRadius:12,background:chartData[chartData.length-1]?.v<=chartData[0]?.v?"rgba(52,199,89,.08)":"rgba(255,149,0,.08)"}}>
+            <span style={{fontSize:13,fontWeight:600,color:chartData[chartData.length-1]?.v<=chartData[0]?.v?"var(--green)":"var(--yellow)"}}>
+              {chartData[chartData.length-1]?.v<=chartData[0]?.v?"↓ Bajando":"↑ Subiendo"} · {Math.abs((chartData[chartData.length-1]?.v||0)-(chartData[0]?.v||0)).toFixed(1)} kg en {chartData.length} registros
+            </span>
+          </div>
+        </div>}
+
+        <div className="sh"><span style={{fontSize:17,fontWeight:700}}>Medidas</span><span style={{fontSize:13,fontWeight:600,color:"var(--accent)"}}>+ Registrar</span></div>
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:9,marginBottom:12}}>
-          {[{l:"Pecho",v:"96 cm",ch:"-1.5cm",c:"var(--accent)"},{l:"Cintura",v:"82 cm",ch:"-2.0cm",c:"var(--green)"},{l:"Cadera",v:"98 cm",ch:"-0.5cm",c:"var(--blue)"},{l:"Muslo",v:"58 cm",ch:"+1.0cm",c:"var(--yellow)"},{l:"Bícep",v:"35 cm",ch:"+0.8cm",c:"var(--purple)"},{l:"% Grasa",v:"18.2%",ch:"-1.4%",c:"var(--mint)"}].map(m=>(
+          {[{l:"Pecho",v:"96 cm",ch:"-1.5cm",c:"var(--accent)"},{l:"Cintura",v:"82 cm",ch:"-2.0cm",c:"var(--green)"},{l:"Cadera",v:"98 cm",ch:"-0.5cm",c:"var(--blue)"},{l:"Bícep",v:"35 cm",ch:"+0.8cm",c:"var(--purple)"},{l:"% Grasa",v:"18.2%",ch:"-1.4%",c:"var(--mint)"},{l:"Muslo",v:"58 cm",ch:"+1.0cm",c:"var(--yellow)"}].map(m=>(
             <div key={m.l} className="wcard" style={{padding:13}}>
               <div style={{fontSize:22,fontWeight:900,letterSpacing:-.5,color:m.c}}>{m.v}</div>
               <div style={{fontSize:11,fontWeight:600,color:"var(--t2)"}}>{m.l}</div>
@@ -1444,111 +1040,76 @@ function ProgressTab({ profile, apiKey }) {
             </div>
           ))}
         </div>
-
-        {/* Weight chart */}
-        <div className="wcard" style={{padding:18,marginBottom:12}}>
-          <div className="row" style={{justifyContent:"space-between",marginBottom:14}}>
-            <div>
-              <div style={{fontSize:13,color:"var(--t2)",fontWeight:500}}>Peso corporal</div>
-              <div style={{fontSize:32,fontWeight:900,letterSpacing:-1.2}}>75.0 <span style={{fontSize:16,color:"var(--t3)",fontWeight:500}}>kg</span></div>
-              <div style={{fontSize:13,color:"var(--green)",fontWeight:700}}>↓ 1.2 kg este mes</div>
-            </div>
-            <div className="badge bg">En marcha</div>
-          </div>
-          <div style={{height:72,display:"flex",alignItems:"flex-end",gap:4}}>
-            {[78,77.5,77,76.8,76.5,76.2,75.9,75.6,75.3,75.0].map((val,i)=>(
-              <div key={i} style={{flex:1,borderRadius:"3px 3px 0 0",background:i===9?"var(--accent)":"rgba(255,107,0,.18)",height:`${((val-74)/5)*100}%`}}/>
-            ))}
-          </div>
-          <div className="row" style={{justifyContent:"space-between",marginTop:5}}>
-            {["Ene","Feb","Mar"].map(m=><span key={m} style={{fontSize:10,color:"var(--t4)"}}>{m}</span>)}
-          </div>
-        </div>
       </>}
 
-      {/* ── PHOTOS ── */}
-      {view==="photos" && <>
-        <div className="sh"><span style={{fontSize:17,fontWeight:700}}>Fotos de progreso</span><span style={{fontSize:13,fontWeight:600,color:"var(--accent)"}}>+ Añadir</span></div>
-        <div className="sx" style={{marginBottom:14,paddingBottom:6}}>
-          {["10 Mar","3 Mar","24 Feb"].map((date,i)=>(
-            <div key={date} style={{width:110,height:148,borderRadius:18,background:i===0?"linear-gradient(140deg,rgba(255,107,0,.1),rgba(255,149,0,.07))":"rgba(0,0,0,.04)",border:`1px solid ${i===0?"rgba(255,107,0,.2)":"rgba(0,0,0,.08)"}`,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:8}}>
-              <Ic n="user" s={28} c={i===0?"rgba(255,107,0,.3)":"rgba(0,0,0,.15)"}/>
-              <span style={{fontSize:11,fontWeight:600,color:"var(--t3)"}}>{date}</span>
-              {i===0&&<div className="badge ba">Hoy</div>}
+      {view==="smoke"&&<>
+        {crisisMode?(
+          <div className="ain2">
+            <div className="card-purple">
+              <div style={{fontSize:13,color:"rgba(255,255,255,.75)",marginBottom:4}}>Modo crisis · Técnica 4-7-8</div>
+              <div style={{textAlign:"center",padding:"20px 0"}}>
+                <div style={{width:120,height:120,borderRadius:"50%",background:"rgba(255,255,255,.15)",margin:"0 auto 16px",display:"flex",alignItems:"center",justifyContent:"center",animation:breathActive?"breatheIn 11s infinite":"none",border:"3px solid rgba(255,255,255,.4)"}}>
+                  <div style={{textAlign:"center"}}>
+                    <div style={{fontSize:28,fontWeight:900,color:"white"}}>{breathSecs}</div>
+                    <div style={{fontSize:13,color:"rgba(255,255,255,.8)",fontWeight:600}}>{breathPhase}</div>
+                  </div>
+                </div>
+                <button className="btn btnw" style={{padding:"12px 24px",borderRadius:14}} onClick={()=>setBreathActive(p=>!p)}>
+                  <Ic n={breathActive?"pause":"play"} s={15} c="white" w={2}/>{breathActive?"Pausar":"Iniciar respiración"}
+                </button>
+              </div>
             </div>
-          ))}
-          <div style={{width:110,height:148,borderRadius:18,border:"1.5px dashed rgba(0,0,0,.12)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:8,cursor:"pointer",background:"rgba(255,255,255,.5)"}}>
-            <Ic n="plus" s={22} c="rgba(0,0,0,.2)"/><span style={{fontSize:12,color:"var(--t4)",fontWeight:500}}>Nueva</span>
+            <div className="wcard" style={{padding:16}}>
+              <div style={{fontWeight:700,marginBottom:10,fontSize:15}}>Otras técnicas</div>
+              {["🚶 Sal a caminar 5 minutos","💧 Bebe un vaso de agua fría","🧊 Sostenlo, dura menos de 5 min","📱 Llama a alguien de confianza"].map(t=>(
+                <div key={t} style={{padding:"10px 0",borderBottom:"1px solid rgba(0,0,0,.05)",fontSize:14,color:"var(--t2)"}}>{t}</div>
+              ))}
+            </div>
+            <button className="btn btng" style={{width:"100%"}} onClick={()=>{setCrisisMode(false);setBreathActive(false);}}>Volver</button>
           </div>
-        </div>
-        <div style={{padding:"14px 16px",borderRadius:18,background:"rgba(175,82,222,.06)",border:"1px solid rgba(175,82,222,.18)"}}>
-          <p style={{fontSize:13,color:"var(--t2)",lineHeight:1.6}}>Haz foto frontal mensualmente. La IA compara tu composición corporal entre sesiones y detecta cambios en musculatura y grasa.</p>
-        </div>
+        ):(
+          <>
+            <div className="card-green">
+              <div style={{fontSize:12,color:"rgba(255,255,255,.75)",marginBottom:2}}>Llevas sin fumar</div>
+              <div style={{fontSize:52,fontWeight:900,color:"white",letterSpacing:-2,lineHeight:1}}>{smokeDays}</div>
+              <div style={{fontSize:16,color:"rgba(255,255,255,.85)",fontWeight:600,marginBottom:12}}>días consecutivos</div>
+              <div style={{display:"flex",justifyContent:"space-around",marginBottom:14}}>
+                {[[(smokeDays*6.5).toFixed(0)+"€","Ahorrado"],["~940","Cig. evitados"],["47h","Vida ganada"]].map(([v,l])=>(
+                  <div key={l} style={{textAlign:"center"}}><div style={{fontSize:18,fontWeight:800,color:"white"}}>{v}</div><div style={{fontSize:10,color:"rgba(255,255,255,.65)",textTransform:"uppercase"}}>{l}</div></div>
+                ))}
+              </div>
+              <button className="btn" style={{width:"100%",padding:"12px",borderRadius:14,background:"rgba(255,255,255,.22)",color:"white",border:"1px solid rgba(255,255,255,.35)",fontWeight:700,fontSize:14}} onClick={()=>setCrisisMode(true)}>
+                <Ic n="wind" s={16} c="white" w={2}/>⚠️ Tengo ganas de fumar
+              </button>
+            </div>
+            <div className="sh"><span style={{fontSize:17,fontWeight:700}}>Hitos de recuperación</span></div>
+            <div className="wcard" style={{padding:"4px 0"}}>
+              {MILESTONES.map((m,i)=>(
+                <div key={i} className="lrow" style={{opacity:m.done?1:.5}}>
+                  <div style={{width:36,height:36,borderRadius:11,background:m.done?"rgba(52,199,89,.1)":"rgba(0,0,0,.04)",border:`1px solid ${m.done?"rgba(52,199,89,.25)":"rgba(0,0,0,.08)"}`,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
+                    <Ic n={m.done?"check":"clock"} s={15} c={m.done?"var(--green)":"var(--t4)"} w={m.done?2.2:1.5}/>
+                  </div>
+                  <div className="col" style={{flex:1}}><span style={{fontWeight:700,fontSize:14}}>{m.t}</span><span style={{fontSize:12,color:"var(--t3)",lineHeight:1.4}}>{m.d}</span></div>
+                  {m.done&&<div className="badge bg">✓</div>}
+                </div>
+              ))}
+            </div>
+          </>
+        )}
       </>}
 
-      {/* ── SIN TABACO ── */}
-      {view==="smoke" && <>
-        <div className="card-green" style={{marginBottom:14}}>
-          <div style={{fontSize:12,color:"rgba(255,255,255,.75)",marginBottom:2}}>Llevas sin fumar</div>
-          <div style={{fontSize:48,fontWeight:900,color:"white",letterSpacing:-2,lineHeight:1}}>{smokeDays}</div>
-          <div style={{fontSize:16,color:"rgba(255,255,255,.85)",fontWeight:600,marginBottom:12}}>días consecutivos</div>
-          <div className="row" style={{justifyContent:"space-around"}}>
-            {[[`${savedMoney}€`,"Ahorrado"],["~940","Cig. evitados"],["47h","Vida ganada"]].map(([v,l])=>(
-              <div key={l} style={{textAlign:"center"}}>
-                <div style={{fontSize:18,fontWeight:800,color:"white"}}>{v}</div>
-                <div style={{fontSize:10,color:"rgba(255,255,255,.65)",textTransform:"uppercase",letterSpacing:.4}}>{l}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Crisis button */}
-        <div className="wcard" style={{padding:16,marginBottom:12}}>
-          <div style={{fontWeight:700,fontSize:15,marginBottom:4}}>¿Tienes ganas de fumar?</div>
-          <p style={{fontSize:13,color:"var(--t2)",marginBottom:12,lineHeight:1.55}}>El impulso dura menos de 5 minutos. Aguanta con estas técnicas.</p>
-          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
-            {[{e:"🌬️",l:"Respiración 4-7-8"},{e:"🚶",l:"Caminar 5 min"},{e:"💧",l:"Beber agua fría"},{e:"🧊",l:"Hielo en muñecas"}].map(t=>(
-              <div key={t.l} style={{padding:"12px",borderRadius:14,background:"rgba(52,199,89,.07)",border:"1px solid rgba(52,199,89,.18)",textAlign:"center",cursor:"pointer"}}>
-                <div style={{fontSize:22,marginBottom:4}}>{t.e}</div>
-                <div style={{fontSize:12,fontWeight:600,color:"var(--t2)"}}>{t.l}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Milestones */}
-        <div className="sh"><span style={{fontSize:17,fontWeight:700}}>Hitos de recuperación</span></div>
-        <div className="wcard" style={{padding:"4px 0"}}>
-          {SMOKE_MILESTONES.map((m,i)=>(
-            <div key={i} className="lrow" style={{opacity:m.done?1:.5}}>
-              <div style={{width:36,height:36,borderRadius:11,background:m.done?"rgba(52,199,89,.1)":"rgba(0,0,0,.04)",border:`1px solid ${m.done?"rgba(52,199,89,.25)":"rgba(0,0,0,.08)"}`,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
-                <Ic n={m.done?"check":"clock"} s={15} c={m.done?"var(--green)":"var(--t4)"} w={m.done?2.2:1.5}/>
-              </div>
-              <div className="col" style={{flex:1}}>
-                <span style={{fontWeight:700,fontSize:14}}>{m.t}</span>
-                <span style={{fontSize:12,color:"var(--t3)",lineHeight:1.4}}>{m.d}</span>
-              </div>
-              {m.done && <div className="badge bg">✓</div>}
+      {view==="history"&&<>
+        <div className="sh"><span style={{fontSize:17,fontWeight:700}}>Historial de peso</span></div>
+        {weights.length===0&&<div style={{textAlign:"center",padding:"40px 20px",color:"var(--t3)"}}>Sin registros aún.<br/>Añade tu primer pesaje arriba.</div>}
+        {[...weights].reverse().slice(0,20).map((w,i)=>(
+          <div key={i} className="wcard" style={{padding:"13px 16px"}}>
+            <div className="row" style={{justifyContent:"space-between"}}>
+              <span style={{fontWeight:800,fontSize:18,color:"var(--accent)"}}>{w.v} kg</span>
+              <span style={{fontSize:13,color:"var(--t3)"}}>{w.date}</span>
             </div>
-          ))}
-        </div>
-      </>}
-
-      {/* ── HISTORY ── */}
-      {view==="history" && <>
-        <div className="sh"><span style={{fontSize:17,fontWeight:700}}>Registros</span></div>
-        {[{date:"10 Mar",weight:75.0,note:"Check-in semanal · análisis IA",mood:"🔥"},{date:"3 Mar",weight:75.6,note:"Completó semana 3 del bloque",mood:"💪"},{date:"24 Feb",weight:76.2,note:"Inicio de programa",mood:"🌱"}].map((c,i)=>(
-          <div key={i} className="tl">
-            <div className="tldot" style={{background:i===0?"rgba(255,107,0,.1)":"rgba(0,0,0,.04)",border:`1px solid ${i===0?"rgba(255,107,0,.22)":"rgba(0,0,0,.08)"}`}}>
-              <Ic n="check" s={14} c={i===0?"var(--accent)":"var(--t4)"} w={2}/>
-            </div>
-            <div className="wcard" style={{flex:1,padding:"12px 14px"}}>
-              <div className="row" style={{justifyContent:"space-between"}}>
-                <div className="row" style={{gap:7}}><span style={{fontWeight:700,fontSize:14}}>{c.weight} kg</span><span style={{fontSize:16}}>{c.mood}</span></div>
-                <span style={{fontSize:12,color:"var(--t3)"}}>{c.date}</span>
-              </div>
-              <span style={{fontSize:13,color:"var(--t2)",marginTop:4,display:"block"}}>{c.note}</span>
-            </div>
+            {i>0&&weights[weights.length-1-i]&&<div style={{fontSize:13,color:w.v<=[...weights].reverse()[i-1]?.v?"var(--green)":"var(--pink)",fontWeight:600,marginTop:2}}>
+              {w.v<=[...weights].reverse()[i-1]?.v?"↓":"↑"} {Math.abs(w.v-([...weights].reverse()[i-1]?.v||w.v)).toFixed(1)} kg
+            </div>}
           </div>
         ))}
       </>}
@@ -1558,172 +1119,67 @@ function ProgressTab({ profile, apiKey }) {
 }
 
 // ─── SETTINGS TAB ─────────────────────────────────────────────────────────────
-function SettingsTab({ theme, onTheme, apiKey, onApiKey, onReset }) {
-  const [keyInput, setKeyInput] = useState(apiKey || "");
-  const [saved, setSaved] = useState(false);
-  const [showKey, setShowKey] = useState(false);
+function SettingsTab({theme,onTheme,apiKey,onApiKey,onReset}){
+  const[keyInput,setKeyInput]=useState(apiKey||"");
+  const[saved,setSaved]=useState(false);
+  const[showKey,setShowKey]=useState(false);
+  const isDark=theme==="dark";
+  const save=()=>{onApiKey(keyInput.trim());setSaved(true);setTimeout(()=>setSaved(false),2000);};
 
-  const save = () => {
-    onApiKey(keyInput.trim());
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
-  };
-
-  const isDark = theme === "dark";
-
-  return <>
+  return<>
     <div className="ph">
-      {/* LOGO */}
       <div className="row" style={{gap:10}}>
-        <svg width="36" height="36" viewBox="0 0 36 36">
-          <defs>
-            <linearGradient id="lg1" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#FF8C3A"/>
-              <stop offset="100%" stopColor="#D45000"/>
-            </linearGradient>
-          </defs>
-          <rect width="36" height="36" rx="10" fill="url(#lg1)"/>
-          <text x="18" y="26" textAnchor="middle" fontSize="22" fontWeight="900" fontFamily="-apple-system,BlinkMacSystemFont,sans-serif" fill="white">B</text>
-          <circle cx="28" cy="8" r="4" fill="rgba(255,255,255,.9)"/>
-          <text x="28" y="11.5" textAnchor="middle" fontSize="6" fontWeight="800" fontFamily="-apple-system,sans-serif" fill="#D45000">AI</text>
-        </svg>
-        <div>
-          <div style={{fontSize:18,fontWeight:900,letterSpacing:-.4}}>Better<span style={{background:"linear-gradient(135deg,#FF8C3A,#E55A00)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}}>.AI</span></div>
-          <div style={{fontSize:11,color:"var(--t3)",fontWeight:500}}>v2.0 beta</div>
-        </div>
+        <Logo size={36}/>
+        <div><div style={{fontSize:18,fontWeight:900,letterSpacing:-.4}}>Better<span className="gtext">.AI</span></div><div style={{fontSize:11,color:"var(--t3)",fontWeight:500}}>v3.0 · Groq llama-3.3</div></div>
       </div>
     </div>
     <div className="pc">
-
-      {/* APPEARANCE */}
-      <div className="sh"><span style={{fontSize:13,fontWeight:700,color:"var(--t3)",textTransform:"uppercase",letterSpacing:.5}}>Apariencia</span></div>
-      <div className="wcard" style={{padding:"4px 0",marginBottom:14}}>
-        <div className="lrow" style={{cursor:"pointer"}} onClick={()=>onTheme("light")}>
-          <div style={{width:36,height:36,borderRadius:11,background:"linear-gradient(135deg,#F5F5FA,#E8E8ED)",border:"1px solid rgba(0,0,0,.1)",display:"flex",alignItems:"center",justifyContent:"center"}}>
-            <span style={{fontSize:16}}>☀️</span>
+      <div style={{fontSize:13,fontWeight:700,color:"var(--t3)",textTransform:"uppercase",letterSpacing:.5,marginBottom:8}}>Apariencia</div>
+      <div className="wcard" style={{padding:"4px 0",marginBottom:16}}>
+        {[{l:"Tema claro",e:"☀️",v:"light"},{l:"Tema oscuro",e:"🌙",v:"dark"}].map((th,i,arr)=>(
+          <div key={th.v} className="lrow" style={{borderBottom:i<arr.length-1?"1px solid rgba(0,0,0,.05)":"none",cursor:"pointer"}} onClick={()=>onTheme(th.v)}>
+            <div style={{width:36,height:36,borderRadius:11,background:th.v==="dark"?"linear-gradient(135deg,#1C1C1E,#2C2C2E)":"linear-gradient(135deg,#F5F5FA,#E8E8ED)",border:"1px solid rgba(0,0,0,.1)",display:"flex",alignItems:"center",justifyContent:"center"}}><span style={{fontSize:16}}>{th.e}</span></div>
+            <div className="col" style={{flex:1}}><span style={{fontWeight:600,fontSize:15}}>{th.l}</span></div>
+            {(isDark?th.v==="dark":th.v==="light")&&<div style={{width:22,height:22,borderRadius:999,background:"var(--accent)",display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n="check" s={11} c="white" w={2.5}/></div>}
           </div>
-          <div className="col" style={{flex:1}}>
-            <span style={{fontWeight:600,fontSize:15}}>Tema claro</span>
-            <span style={{fontSize:12,color:"var(--t3)"}}>Fondo blanco · estilo iOS</span>
-          </div>
-          {!isDark && <div style={{width:22,height:22,borderRadius:999,background:"var(--accent)",display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n="check" s={11} c="white" w={2.5}/></div>}
-        </div>
-        <div className="lrow" style={{cursor:"pointer"}} onClick={()=>onTheme("dark")}>
-          <div style={{width:36,height:36,borderRadius:11,background:"linear-gradient(135deg,#1C1C1E,#2C2C2E)",border:"1px solid rgba(255,255,255,.08)",display:"flex",alignItems:"center",justifyContent:"center"}}>
-            <span style={{fontSize:16}}>🌙</span>
-          </div>
-          <div className="col" style={{flex:1}}>
-            <span style={{fontWeight:600,fontSize:15}}>Tema oscuro</span>
-            <span style={{fontSize:12,color:"var(--t3)"}}>Fondo negro · ahorra batería</span>
-          </div>
-          {isDark && <div style={{width:22,height:22,borderRadius:999,background:"var(--accent)",display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n="check" s={11} c="white" w={2.5}/></div>}
-        </div>
+        ))}
       </div>
 
-      {/* API KEYS */}
-      <div className="sh"><span style={{fontSize:13,fontWeight:700,color:"var(--t3)",textTransform:"uppercase",letterSpacing:.5}}>Inteligencia artificial</span></div>
-      <div className="wcard" style={{padding:16,marginBottom:14}}>
+      <div style={{fontSize:13,fontWeight:700,color:"var(--t3)",textTransform:"uppercase",letterSpacing:.5,marginBottom:8}}>Inteligencia artificial</div>
+      <div className="wcard" style={{padding:16,marginBottom:16}}>
         <div className="row" style={{marginBottom:14}}>
-          <div style={{width:38,height:38,borderRadius:11,background:"rgba(249,115,22,.1)",display:"flex",alignItems:"center",justifyContent:"center"}}>
-            <span style={{fontSize:15,fontWeight:900,color:"#F97316"}}>G</span>
-          </div>
+          <div style={{width:38,height:38,borderRadius:11,background:"rgba(249,115,22,.1)",display:"flex",alignItems:"center",justifyContent:"center"}}><span style={{fontSize:15,fontWeight:900,color:"#F97316"}}>G</span></div>
           <div className="col" style={{flex:1}}>
             <span style={{fontWeight:700,fontSize:15}}>Groq API Key</span>
-            <span style={{fontSize:12,color:apiKey?"var(--green)":"var(--yellow)",fontWeight:600}}>{apiKey?"● Conectado y activo":"● Sin configurar · IA desactivada"}</span>
+            <span style={{fontSize:12,color:apiKey?"var(--green)":"var(--yellow)",fontWeight:600}}>{apiKey?"● Conectado y activo":"● Sin configurar · IA inactiva"}</span>
           </div>
         </div>
         <label className="lbl">API Key de Groq</label>
         <div className="row" style={{gap:8,marginBottom:10}}>
-          <input
-            className="inp"
-            style={{flex:1,fontFamily:"monospace",fontSize:13,letterSpacing:.3}}
-            type={showKey?"text":"password"}
-            placeholder="gsk_xxxxxxxxxxxxxxxxxxxxxxxx"
-            value={keyInput}
-            onChange={e=>setKeyInput(e.target.value)}
-          />
-          <button className="ibt" onClick={()=>setShowKey(p=>!p)}>
-            <Ic n={showKey?"x":"info"} s={15} c="var(--t2)"/>
-          </button>
+          <input className="inp" style={{flex:1,fontFamily:"monospace",fontSize:13}} type={showKey?"text":"password"} placeholder="gsk_xxxxxxxxxxxxxxxx" value={keyInput} onChange={e=>setKeyInput(e.target.value)}/>
+          <button className="ibt" onClick={()=>setShowKey(p=>!p)}><Ic n={showKey?"x":"info"} s={15} c="var(--t2)"/></button>
         </div>
-        <button className="btn btnp" style={{width:"100%",padding:"13px",background:saved?"linear-gradient(135deg,var(--green),#1E8C3A)":"linear-gradient(135deg,var(--a2),var(--a3))"}} onClick={save}>
+        <button className="btn btnp" style={{width:"100%",padding:"13px",background:saved?"linear-gradient(135deg,var(--green),#1E8C3A)":undefined}} onClick={save}>
           {saved?<><Ic n="check" s={15} c="white" w={2}/>Guardado</>:<><Ic n="bolt" s={15} c="white" w={2}/>Guardar clave</>}
         </button>
-        <p style={{fontSize:12,color:"var(--t3)",marginTop:10,lineHeight:1.6}}>
-          Obtén tu clave gratis en <span style={{color:"var(--blue)",fontWeight:600}}>console.groq.com</span>. Sin clave la IA no funciona.
-        </p>
+        <p style={{fontSize:12,color:"var(--t3)",marginTop:10,lineHeight:1.6}}>Clave gratuita en <span style={{color:"var(--blue)",fontWeight:600}}>console.groq.com</span></p>
       </div>
 
-      {/* NOTIFICATIONS */}
-      <div className="sh"><span style={{fontSize:13,fontWeight:700,color:"var(--t3)",textTransform:"uppercase",letterSpacing:.5}}>Notificaciones</span></div>
-      <div className="wcard" style={{padding:"4px 0",marginBottom:14}}>
-        {[{l:"Recordatorio de pesaje",s:"07:00 cada día",on:true},{l:"Recordatorio de entreno",s:"Según calendario",on:true},{l:"Check-in digestivo",s:"08:30 mañanas",on:true},{l:"Fotos mensuales",s:"1º de cada mes",on:false}].map((n,i,arr)=>(
-          <div key={n.l} className="lrow" style={{borderBottom:i<arr.length-1?"1px solid rgba(0,0,0,.05)":"none"}}>
-            <div className="col" style={{flex:1}}>
-              <span style={{fontWeight:600,fontSize:14}}>{n.l}</span>
-              <span style={{fontSize:12,color:"var(--t3)"}}>{n.s}</span>
-            </div>
-            <div style={{width:44,height:26,borderRadius:999,background:n.on?"var(--green)":"rgba(0,0,0,.12)",position:"relative",cursor:"pointer",transition:"background .2s"}}>
-              <div style={{width:22,height:22,borderRadius:999,background:"white",position:"absolute",top:2,left:n.on?20:2,transition:"left .2s",boxShadow:"0 1px 3px rgba(0,0,0,.2)"}}/>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* APP INFO */}
-      <div className="sh"><span style={{fontSize:13,fontWeight:700,color:"var(--t3)",textTransform:"uppercase",letterSpacing:.5}}>Aplicación</span></div>
-      <div className="wcard" style={{padding:"4px 0",marginBottom:14}}>
-        {[{l:"Versión",v:"2.0.0 beta"},{l:"Modelo IA",v:"Grok 2 Vision"},{l:"Datos",v:"Local · cifrado"}].map((r,i,arr)=>(
-          <div key={r.l} className="lrow" style={{borderBottom:i<arr.length-1?"1px solid rgba(0,0,0,.05)":"none"}}>
-            <span style={{fontWeight:500,fontSize:14,flex:1}}>{r.l}</span>
-            <span style={{fontSize:13,color:"var(--t3)",fontWeight:500}}>{r.v}</span>
-          </div>
-        ))}
-      </div>
-
-      {/* RESET */}
-      <div className="sh"><span style={{fontSize:13,fontWeight:700,color:"var(--t3)",textTransform:"uppercase",letterSpacing:.5}}>Datos</span></div>
-      <div className="wcard" style={{padding:16,marginBottom:14}}>
+      <div style={{fontSize:13,fontWeight:700,color:"var(--t3)",textTransform:"uppercase",letterSpacing:.5,marginBottom:8}}>Datos</div>
+      <div className="wcard" style={{padding:16,marginBottom:16}}>
         <div style={{fontSize:14,fontWeight:600,marginBottom:4}}>Empezar de cero</div>
-        <p style={{fontSize:13,color:"var(--t2)",lineHeight:1.55,marginBottom:14}}>Borra todos los datos de sesión y vuelve al onboarding. Útil para probar la app o cambiar de perfil.</p>
-        <button className="btn" style={{width:"100%",padding:"13px",background:"rgba(255,45,85,.08)",border:"1px solid rgba(255,45,85,.2)",color:"#FF2D55",fontSize:14,fontWeight:700,borderRadius:14}} onClick={onReset}>
-          <Ic n="x" s={15} c="#FF2D55" w={2}/> Resetear aplicación
+        <p style={{fontSize:13,color:"var(--t2)",lineHeight:1.55,marginBottom:14}}>Borra todos los datos y vuelve al onboarding.</p>
+        <button className="btn" style={{width:"100%",padding:"13px",background:"rgba(255,45,85,.08)",border:"1px solid rgba(255,45,85,.2)",color:"var(--pink)",fontSize:14,fontWeight:700,borderRadius:14}} onClick={onReset}>
+          <Ic n="trash" s={15} c="var(--pink)" w={2}/>Resetear aplicación
         </button>
       </div>
-
       <div style={{height:8}}/>
     </div>
   </>;
 }
-const DARK_CSS = `
-  :root {
-    --bg:#1C1C1E; --bg2:#2C2C2E; --bg3:#3A3A3C;
-    --border:rgba(255,255,255,0.08); --border2:rgba(255,255,255,0.12);
-    --t1:rgba(255,255,255,0.92); --t2:rgba(255,255,255,0.55); --t3:rgba(255,255,255,0.30); --t4:rgba(255,255,255,0.14);
-  }
-  body { background:#1C1C1E; }
-  .app { background:linear-gradient(180deg,#1C1C1E 0%,#161618 100%); }
-  .wcard { background:#2C2C2E; box-shadow:0 1px 3px rgba(0,0,0,.3); }
-  .tabbar { background:rgba(28,28,30,.95); border-top:1px solid rgba(255,255,255,.08); }
-  .inp { background:rgba(255,255,255,.08); border-color:rgba(255,255,255,.12); color:rgba(255,255,255,.92); }
-  .inp:focus { border-color:var(--accent); background:rgba(255,255,255,.1); }
-  .inp::placeholder { color:rgba(255,255,255,.28); }
-  .pill { background:rgba(255,255,255,.08); border-color:rgba(255,255,255,.1); color:rgba(255,255,255,.6); }
-  .ibt { background:rgba(255,255,255,.08); }
-  .btng { background:rgba(255,255,255,.1); border-color:rgba(255,255,255,.12); color:rgba(255,255,255,.88); }
-  .seg { background:rgba(255,255,255,.08); }
-  .segi.act { background:rgba(255,255,255,.14); color:rgba(255,255,255,.92); }
-  .lrow { border-color:rgba(255,255,255,.06); }
-  .chat-ai { background:#2C2C2E; border-color:rgba(255,255,255,.08); }
-  .chat-bar { background:rgba(28,28,30,.96); border-top:1px solid rgba(255,255,255,.08); }
-  .upload-zone { border-color:rgba(255,255,255,.14); background:rgba(255,255,255,.05); }
-  .milestone-block { background:#2C2C2E; }
-  .tdot { background:rgba(255,255,255,.35); }
-  .pbar { background:rgba(255,255,255,.1); }
-  .div { background:rgba(255,255,255,.08); }
-`;
 
-const TABS = [
+// ─── APP ROOT ─────────────────────────────────────────────────────────────────
+const TABS=[
   {id:"home",l:"Inicio",i:"home"},
   {id:"training",l:"Entrena",i:"dumbbell"},
   {id:"nutrition",l:"Nutrición",i:"leaf"},
@@ -1732,34 +1188,46 @@ const TABS = [
   {id:"settings",l:"Ajustes",i:"edit"},
 ];
 
-function App() {
-  const [onboarded, setOnboarded] = useState(false);
-  const [profile, setProfile] = useState(null);
-  const [tab, setTab] = useState("home");
-  const [restrictedFoods, setRestrictedFoods] = useState(GUT_RESTRICTED_DEFAULT);
-  const [theme, setTheme] = useState("light");
-  const [apiKey, setApiKey] = useState("");
+function App(){
+  const[splash,setSplash]=useState(true);
+  const[onboarded,setOnboarded]=useState(()=>!!LS.get("profile",null));
+  const[profile,setProfile]=useState(()=>LS.get("profile",null));
+  const[tab,setTab]=useState("home");
+  const[restrictedFoods,setRestrictedFoods]=useState(()=>LS.get("gut_restricted",["Cebolla","Ajo","Trigo","Lactosa","Legumbres","Sorbitol","Fructosa alta"]));
+  const[theme,setTheme]=useState(()=>LS.get("theme","light"));
+  const[apiKey,setApiKey]=useState(()=>LS.get("apikey",""));
+  const[water,setWater]=useState(()=>LS.get("water_today",0));
 
-  const handleReset = () => {
-    if(window.confirm("¿Resetear la app? Volverás al onboarding y se borrarán tus datos de sesión.")) {
-      setOnboarded(false); setProfile(null); setTab("home");
-      setRestrictedFoods(GUT_RESTRICTED_DEFAULT); setApiKey(""); _savedApiKey = "";
+  // Reset water daily
+  useEffect(()=>{
+    const today=new Date().toDateString();
+    const lastDay=LS.get("water_day","");
+    if(lastDay!==today){LS.set("water_today",0);LS.set("water_day",today);setWater(0);}
+  },[]);
+  useEffect(()=>{LS.set("water_today",water);},[water]);
+  useEffect(()=>{LS.set("theme",theme);},[theme]);
+
+  const handleReset=()=>{
+    if(window.confirm("¿Resetear la app? Se borrarán todos tus datos.")){
+      ["profile","theme","apikey","weights","gut_restricted","gut_ok","gut_diary","checkin_done","water_today","water_day"].forEach(k=>LS.del(k));
+      _apiKey="";setOnboarded(false);setProfile(null);setTab("home");setApiKey("");setTheme("light");setWater(0);
     }
   };
 
-  if(!onboarded) return <><style>{CSS}</style><Onboarding onDone={d=>{setProfile(d);setOnboarded(true);}}/></>;
+  if(splash)return<><style>{CSS}</style><Splash onDone={()=>setSplash(false)}/></>;
+  if(!onboarded)return<><style>{CSS}</style><Onboarding onDone={d=>{setProfile(d);LS.set("profile",d);setOnboarded(true);}}/></>;
 
-  return <>
+  return<>
     <style>{CSS}</style>
-    {theme==="dark" && <style>{DARK_CSS}</style>}
+    {theme==="dark"&&<style>{DARK_CSS}</style>}
     <div className="app">
       <div className="scroll">
-        {tab==="home"      && <HomeTab profile={profile}/>}
-        {tab==="training"  && <TrainingTab profile={profile}/>}
-        {tab==="nutrition" && <NutritionTab profile={profile} restrictedFoods={restrictedFoods}/>}
-        {tab==="gut"       && <GutHealthTab onRestrictedChange={setRestrictedFoods}/>}
-        {tab==="progress"  && <ProgressTab profile={profile}/>}
-        {tab==="settings"  && <SettingsTab theme={theme} onTheme={setTheme} apiKey={apiKey} onApiKey={(k)=>{setApiKey(k);_savedApiKey=k;}} onReset={handleReset}/>}
+        {tab==="home"      &&<HomeTab profile={profile} water={water} setWater={setWater}/>}
+        {tab==="training"  &&<TrainingTab profile={profile}/>}
+        {tab==="nutrition" &&<NutritionTab profile={profile} restrictedFoods={restrictedFoods}/>}
+        {tab==="gut"       &&<GutHealthTab onRestrictedChange={setRestrictedFoods}/>}
+        {tab==="progress"  &&<ProgressTab profile={profile}/>}
+        {tab==="settings"  &&<SettingsTab theme={theme} onTheme={setTheme} apiKey={apiKey} onApiKey={k=>{setApiKey(k);_apiKey=k;LS.set("apikey",k);}} onReset={handleReset}/>}
       </div>
       <div className="tabbar">
         {TABS.map(t=>(
@@ -1773,8 +1241,8 @@ function App() {
   </>;
 }
 
-const root = ReactDOM.createRoot(document.getElementById('root'));
-root.render(<App />);
-  </script>
+const root=ReactDOM.createRoot(document.getElementById("root"));
+root.render(<App/>);
+</script>
 </body>
 </html>
